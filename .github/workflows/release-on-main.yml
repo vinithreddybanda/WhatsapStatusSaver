@@ -78,7 +78,8 @@ jobs:
         run: |
           set -euo pipefail
           store_password="$(openssl rand -hex 32)"
-          key_password="$(openssl rand -hex 32)"
+          # PKCS12 keystores require identical store and private-key passwords.
+          key_password="$store_password"
           echo "::add-mask::$store_password"
           echo "::add-mask::$key_password"
           keytool -genkeypair -noprompt -v \
