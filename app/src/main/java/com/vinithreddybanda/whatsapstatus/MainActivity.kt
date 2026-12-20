@@ -19,12 +19,13 @@ class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
-
         setContent {
             val poppins = remember {
-                FontFamily(Font(R.font.poppins_bold, FontWeight.Bold))
+                FontFamily(
+                    Font(R.font.poppins_bold, FontWeight.Bold),
+                    Font(R.font.ntr_regular, FontWeight.Normal),
+                )
             }
-
             MochiTheme {
                 CompositionLocalProvider(
                     LocalContentColor provides MochiTheme.colorScheme.onSurface,
