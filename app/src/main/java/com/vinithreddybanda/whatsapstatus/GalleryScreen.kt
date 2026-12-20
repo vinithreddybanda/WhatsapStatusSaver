@@ -765,6 +765,7 @@ private fun GalleryPage(
                 Spacer(Modifier.height(16.dp))
             }
         }
+    }
 }
 
 @Composable
