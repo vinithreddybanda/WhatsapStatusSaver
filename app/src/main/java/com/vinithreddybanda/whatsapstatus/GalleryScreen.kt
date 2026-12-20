@@ -30,7 +30,9 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.draw.alpha
+import androidx.compose.ui.draw.scale
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -129,6 +131,8 @@ fun GalleryScreen(
                     pageIndex = index,
                     isActive = tabState.selectedIndex == index,
                     toast = toast,
+                    themeMode = themeMode,
+                    onThemeModeChange = onThemeModeChange,
                 )
             }
             MochiToastHost(state = toast)
@@ -142,6 +146,8 @@ private fun GalleryPage(
     pageIndex: Int,
     isActive: Boolean,
     toast: MochiToastState,
+    themeMode: String,
+    onThemeModeChange: (String) -> Unit,
 ) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
@@ -376,11 +382,7 @@ private fun GalleryPage(
                             contentScale = ContentScale.Fit,
                             modifier = Modifier
                                 .fillMaxSize()
-                                .graphicsLayer {
-                                    val scale = if (magnified) 2f else 1f
-                                    scaleX = scale
-                                    scaleY = scale
-                                }
+                                .scale(if (magnified) 2f else 1f)
                                 .pointerInput(key) {
                                     androidx.compose.foundation.gestures.detectTapGestures(
                                         onPress = {
@@ -661,7 +663,7 @@ private fun GalleryPage(
                     MochiLucideIcon("images", size = 46.dp, contentDescription = null)
                     androidx.compose.material3.Text(
                         onboardingTitle,
-                        modifier = Modifier.graphicsLayer { alpha = titleAlpha },
+                        modifier = Modifier.alpha(titleAlpha),
                         style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
