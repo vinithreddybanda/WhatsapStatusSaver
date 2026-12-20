@@ -317,7 +317,7 @@ private fun GalleryPage(
                                             if (kotlin.math.abs(totalX) > threshold &&
                                                 kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
                                             ) {
-                                                val currentIndex = mediaKeys.indexOf(key)
+                                                val currentIndex = mediaKeys.indexOf(key.toString())
                                                 val nextIndex = if (totalX < 0f) currentIndex + 1 else currentIndex - 1
                                                 mediaKeys.getOrNull(nextIndex)?.let(lightbox::open)
                                             }
