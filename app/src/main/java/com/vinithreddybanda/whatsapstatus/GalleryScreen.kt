@@ -13,9 +13,7 @@ import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
 import androidx.compose.animation.core.Animatable
@@ -27,7 +25,6 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
-import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
@@ -68,8 +65,6 @@ import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
-import androidx.compose.runtime.mutableFloatStateOf
-import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveable
 import kotlinx.coroutines.delay
 import ui.feice.mochi.effect.content.MochiBlurText
@@ -78,9 +73,10 @@ import ui.feice.mochi.effect.content.MochiBlurText
 fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     val tabs = remember {
         persistentListOf(
-            MochiTabItem("Statuses") { tint -> MochiLucideIcon("images", tint = tint) },
+            MochiTabItem("All") { tint -> MochiLucideIcon("images", tint = tint) },
+            MochiTabItem("Images") { tint -> MochiLucideIcon("image", tint = tint) },
+            MochiTabItem("Videos") { tint -> MochiLucideIcon("video", tint = tint) },
             MochiTabItem("Saved") { tint -> MochiLucideIcon("bookmark", tint = tint) },
-            MochiTabItem("Studio") { tint -> MochiLucideIcon("pen-tool", tint = tint) },
         )
     }
     val tabState = rememberMochiTabScaffoldState()
@@ -121,15 +117,24 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
             behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
             collapseOnScroll = true,
             onSelect = { index ->
-                viewModel.onTabSelected(if (index == 1) StatusTab.Saved else StatusTab.All)
+                viewModel.onTabSelected(
+                    when (index) {
+                        1 -> StatusTab.Images
+                        2 -> StatusTab.Videos
+                        3 -> StatusTab.Saved
+                        else -> StatusTab.All
+                    },
+                )
             },
             background = Color.Black,
         ) { index ->
-            if (index == 2) {
-                StatusStudioScreen(onSave = { toast.show("Draft saved") })
-            } else {
-                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index, toast = toast, onOpenAbout = { nav.push("about") })
-            }
+            GalleryPage(
+                viewModel = viewModel,
+                pageIndex = index,
+                isActive = tabState.selectedIndex == index,
+                toast = toast,
+                onOpenAbout = { nav.push("about") },
+            )
             }
             }
         }
@@ -209,7 +214,6 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
     var selectedStatus by remember { mutableStateOf<Status?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
 
-    val filterTabs = remember { listOf(StatusTab.All, StatusTab.Images, StatusTab.Videos) }
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
     val permissionSheet = rememberMochiSheetState()
@@ -270,7 +274,6 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
         } else {
             indexingNotification.show(
                 title = "Indexing statuses",
-                subtitle = "Scanning recent stories",
                 message = "New media will appear as soon as indexing finishes.",
                 time = "now",
                 icon = { MochiLucideIcon("scan-search") },
@@ -282,7 +285,12 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
         if (selectedStatus != null) actionsSheet.show() else actionsSheet.hide()
     }
 
-    val activeFilter = if (pageIndex == 1) StatusTab.Saved else viewModel.selectedTab
+    val activeFilter = when (pageIndex) {
+        1 -> StatusTab.Images
+        2 -> StatusTab.Videos
+        3 -> StatusTab.Saved
+        else -> StatusTab.All
+    }
     val visible = viewModel.getVisibleStatusesForTab(activeFilter)
     val rows = remember(visible) { visible.chunked(2).map { it[0] to it.getOrNull(1) } }
     val allMedia = remember(viewModel.statusList, viewModel.savedStatusList) {
@@ -291,8 +299,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
 
     Box(Modifier.fillMaxSize()) {
         MochiLazyLargeTitleScaffold(
-            title = if (pageIndex == 1) "Saved" else "Status Saver",
-            subtitle = if (pageIndex == 1) "Stories you kept" else "Your recent stories",
+            title = "Status Saver",
             onRefresh = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
             actions = {
                 MochiBarIconButton(
@@ -313,15 +320,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
             },
             modifier = Modifier.fillMaxSize().mochiBackdropSource(backdrop),
         ) {
-            item(key = "filters") {
-                if (hasPermission && pageIndex == 0) {
-                    MochiSegmentedControl(
-                        selectedIndex = filterTabs.indexOf(viewModel.selectedTab).coerceAtLeast(0),
-                        onSelect = { viewModel.onTabSelected(filterTabs[it]) },
-                        items = persistentListOf("All", "Images", "Videos"),
-                        modifier = Modifier.fillMaxWidth(),
-                    )
-                } else if (!hasPermission) {
+            if (!hasPermission) {
+                item(key = "permission-required") {
                     AccessRequiredContent(onGrant = requestAccess)
                 }
             }
@@ -331,8 +331,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                     visible.isNotEmpty() -> {
                         items(rows, key = { it.first.path }, contentType = { "status-row" }) { pair ->
                             Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
                                 verticalAlignment = Alignment.Top,
                             ) {
                                 StatusCard(pair.first, lightbox, Modifier.weight(1f)) { selectedStatus = pair.first }
@@ -351,16 +351,12 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                         (viewModel.isSavedFetching && activeFilter == StatusTab.Saved) -> {
                         item(key = "loading") {
                             MochiListSection {
-                                MochiListRow(title = "Finding recent statuses", subtitle = "Your gallery will appear here.", loading = true)
+                                MochiListRow(title = "Finding statuses", loading = true)
                             }
                         }
                     }
                     else -> item(key = "empty") {
-                        EmptyGallery(
-                            if (pageIndex == 1) "Nothing saved yet" else "No statuses found",
-                            if (pageIndex == 1) "Save a story and it will appear here."
-                            else "New WhatsApp stories will appear here automatically.",
-                        )
+                        EmptyGallery(if (pageIndex == 3) "Nothing saved yet" else "No statuses found", "")
                     }
                 }
             }
@@ -516,133 +512,6 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
 }
 
 @Composable
-private fun StatusStudioScreen(onSave: () -> Unit) {
-    var message by rememberSaveable { mutableStateOf("") }
-    var brushWidth by remember { mutableFloatStateOf(5f) }
-    val strokes = remember { mutableStateListOf<MutableList<androidx.compose.ui.geometry.Offset>>() }
-
-    MochiLazyLargeTitleScaffold(
-        title = "Studio",
-        subtitle = "Write or sketch a status",
-        modifier = Modifier.fillMaxSize(),
-    ) {
-        item(key = "studio-intro") {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(8.dp),
-            ) {
-                androidx.compose.material3.Text(
-                    "Make it yours",
-                    style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                androidx.compose.material3.Text(
-                    "A quiet canvas for a thought, a note, or a quick sketch.",
-                    style = androidx.compose.material3.MaterialTheme.typography.bodyMedium,
-                    color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
-                )
-            }
-        }
-        item(key = "studio-writing") {
-            MochiListSection(header = "Writing") {
-                MochiTextField(
-                    value = message,
-                    onValueChange = { message = it },
-                    placeholder = "Write something worth sharing…",
-                    singleLine = false,
-                    maxLines = 4,
-                    modifier = Modifier.fillMaxWidth(),
-                    supportingText = "${message.length} characters",
-                    maxLength = 180,
-                )
-            }
-        }
-        item(key = "studio-drawing") {
-            Column(
-                Modifier.fillMaxWidth().padding(top = 20.dp),
-                verticalArrangement = Arrangement.spacedBy(12.dp),
-            ) {
-                androidx.compose.material3.Text(
-                    "Drawing",
-                    style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-                    fontWeight = FontWeight.SemiBold,
-                )
-                Canvas(
-                    Modifier
-                        .fillMaxWidth()
-                        .height(224.dp)
-                        .clip(MochiRoundedRectangle(24.dp))
-                        .background(Color(0xFF111114))
-                        .pointerInput(brushWidth) {
-                            detectDragGestures(
-                                onDragStart = { point -> strokes.add(mutableStateListOf(point)) },
-                                onDrag = { change, _ ->
-                                    change.consume()
-                                    strokes.lastOrNull()?.add(change.position)
-                                },
-                            )
-                        },
-                ) {
-                    strokes.forEach { stroke ->
-                        for (index in 1 until stroke.size) {
-                            drawLine(
-                                color = Color.White,
-                                start = stroke[index - 1],
-                                end = stroke[index],
-                                strokeWidth = brushWidth,
-                                cap = StrokeCap.Round,
-                            )
-                        }
-                    }
-                }
-                Row(
-                    Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    MochiLucideIcon("pencil", contentDescription = "Brush size")
-                    MochiSlider(
-                        value = brushWidth,
-                        onValueChange = { brushWidth = it },
-                        valueRange = 2f..18f,
-                        modifier = Modifier.weight(1f),
-                    )
-                    androidx.compose.material3.Text(
-                        brushWidth.toInt().toString(),
-                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
-                    )
-                }
-                MochiButtonGroup {
-                    MochiIconButton(
-                        onClick = { if (strokes.isNotEmpty()) strokes.removeAt(strokes.lastIndex) },
-                        style = MochiButtonStyle.Glass,
-                    ) { MochiLucideIcon("undo-2", contentDescription = "Undo stroke") }
-                    MochiIconButton(
-                        onClick = { strokes.clear() },
-                        style = MochiButtonStyle.Glass,
-                    ) { MochiLucideIcon("trash-2", contentDescription = "Clear canvas") }
-                }
-            }
-        }
-        item(key = "studio-actions") {
-            Row(
-                Modifier.fillMaxWidth().padding(top = 24.dp, bottom = 16.dp),
-                horizontalArrangement = Arrangement.End,
-            ) {
-                MochiButton(
-                    onClick = onSave,
-                    enabled = message.isNotBlank() || strokes.isNotEmpty(),
-                    style = MochiButtonStyle.ProminentGlass,
-                ) {
-                    MochiLucideIcon("check", contentDescription = null)
-                    Text("Save draft")
-                }
-            }
-        }
-    }
-}
-
-@Composable
 private fun StatusCard(
     status: Status,
     lightbox: MochiLightboxState,
@@ -669,8 +538,8 @@ private fun StatusCard(
             Modifier
                 .fillMaxWidth()
                 .aspectRatio(0.78f)
-                .mochiLightboxSource(lightbox, key = status.path, cornerRadius = 18.dp)
                 .clip(MochiRoundedRectangle(18.dp))
+                .mochiLightboxSource(lightbox, key = status.path, cornerRadius = 18.dp)
                 .combinedClickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
@@ -700,7 +569,8 @@ private fun StatusCard(
         androidx.compose.material3.Text(
             formatStatusTime(status.timestamp),
             modifier = Modifier.padding(start = 3.dp, top = 7.dp, bottom = 3.dp),
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            color = Color(0xFFB8B8C0),
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
