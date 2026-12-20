@@ -270,8 +270,8 @@ private fun GalleryPage(
             modifier = Modifier.fillMaxSize().mochiBackdropSource(backdrop),
         ) {
             if (!hasPermission) {
-                item(key = "permission-required") {
-                    AccessRequiredContent(onGrant = requestAccess)
+                item(key = "permission-unavailable") {
+                    EmptyGallery("Storage access is disabled")
                 }
             } else if (visible.isNotEmpty()) {
                 item(key = "bento-gallery") {
@@ -870,19 +870,6 @@ private fun EmptyGallery(title: String) {
         )
     }
 }
-
-@Composable
-private fun AccessRequiredContent(onGrant: () -> Unit) {
-    MochiListSection(header = "Permission required") {
-        MochiListRow(
-            title = "Access your WhatsApp statuses",
-            subtitle = "Allow file access to load the media stored on your device.",
-            leading = { MochiLucideIcon("folder-open") },
-        )
-        MochiListRow(title = "Continue", leading = { MochiLucideIcon("arrow-right") }, onClick = onGrant)
-    }
-}
-
 
 @Composable
 private fun VideoStatusPlayer(file: File, onSwipe: (next: Boolean) -> Unit) {
