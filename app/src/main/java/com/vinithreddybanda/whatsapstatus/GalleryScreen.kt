@@ -350,7 +350,12 @@ private fun StatusCard(
                     lightbox.open(status.path)
                 },
         ) {
-            Image(painter, if (status.isVideo) "Video status" else "Image status", ContentScale.Crop, Modifier.fillMaxSize())
+            Image(
+                painter = painter,
+                contentDescription = if (status.isVideo) "Video status" else "Image status",
+                contentScale = ContentScale.Crop,
+                modifier = Modifier.fillMaxSize(),
+            )
             if (status.isVideo) {
                 Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
                     MochiLucideIcon("play", size = 25.dp, contentDescription = "Play video", tint = Color.White)
