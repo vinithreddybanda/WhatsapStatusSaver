@@ -200,6 +200,7 @@ private fun GalleryPage(
     Box(Modifier.fillMaxSize()) {
         MochiLazyLargeTitleScaffold(
             title = "Status Saver",
+            contentSpacing = 12.dp,
             onRefresh = {
                 if (hasPermission) viewModel.getStatuses(forceRefresh = true)
             },
