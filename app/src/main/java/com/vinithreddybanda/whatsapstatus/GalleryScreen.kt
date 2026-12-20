@@ -8,7 +8,6 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
-import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -235,7 +234,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                 try {
                     settingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
                 } catch (_: Exception) {
-                    Toast.makeText(context, "Open app settings to allow file access", Toast.LENGTH_LONG).show()
+                    toast.show("Open app settings to allow file access")
                 }
             }
         } else {
@@ -396,7 +395,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                     )
                     if (status.isVideo) {
                         MochiButton(
-                            onClick = { openStatusFile(context, status.file) },
+                            onClick = { openStatusFile(context, status.file) { toast.show(it) } { toast.show(it) } },
                             style = MochiButtonStyle.Glass,
                         ) {
                             MochiLucideIcon("play", contentDescription = "Play video")
@@ -500,10 +499,10 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                                 )
                             }
                             MochiListRow(title = "Share", leading = { MochiLucideIcon("share-2") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, true)
+                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, true) { toast.show(it) }
                             })
                             MochiListRow(title = "Send to WhatsApp", leading = { MochiLucideIcon("message-circle") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, false)
+                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, false) { toast.show(it) }
                             })
                             MochiListRow(title = "Open with another app", leading = { MochiLucideIcon("external-link") }, onClick = {
                                 actionsSheet.hide(); selectedStatus = null; openStatusFile(context, status.file)
@@ -737,7 +736,7 @@ private fun checkStoragePermission(context: Context): Boolean =
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
     else ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
-private fun openStatusFile(context: Context, file: File) {
+private fun openStatusFile(context: Context, file: File, onError: (String) -> Unit) {
     try {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
@@ -747,11 +746,11 @@ private fun openStatusFile(context: Context, file: File) {
         }
         context.startActivity(intent)
     } catch (_: Exception) {
-        Toast.makeText(context, "No compatible app found to open this media", Toast.LENGTH_SHORT).show()
+        onError("No compatible app found to open this media")
     }
 }
 
-private fun shareStatusFile(context: Context, file: File, share: Boolean) {
+private fun shareStatusFile(context: Context, file: File, share: Boolean, onError: (String) -> Unit) {
     try {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
         val intent = Intent(Intent.ACTION_SEND).apply {
@@ -763,7 +762,7 @@ private fun shareStatusFile(context: Context, file: File, share: Boolean) {
         }
         context.startActivity(if (share) Intent.createChooser(intent, "Share status") else intent)
     } catch (_: Exception) {
-        Toast.makeText(context, if (share) "No app available to share this media" else "WhatsApp is not installed", Toast.LENGTH_SHORT).show()
+        onError(if (share) "No app available to share this media" else "WhatsApp is not installed")
     }
 }
 
