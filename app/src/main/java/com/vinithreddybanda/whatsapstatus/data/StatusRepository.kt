@@ -99,6 +99,7 @@ class StatusRepository {
             if (!undoTrash.exists() && !undoTrash.mkdirs()) return@withContext false
             val backup = File(undoTrash, "${System.currentTimeMillis()}_${status.file.name}")
             if (!status.file.renameTo(backup)) return@withContext false
+            backup.setLastModified(System.currentTimeMillis())
             deletedForUndo[status.path] = backup
             true
         } catch (_: Exception) {
