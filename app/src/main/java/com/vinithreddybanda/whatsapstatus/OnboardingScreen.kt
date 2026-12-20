@@ -48,6 +48,7 @@ import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.StrokeJoin
 import androidx.compose.ui.graphics.asComposeRenderEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.clipRect
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.platform.LocalDensity
@@ -185,6 +186,7 @@ private fun GlassDownloadMark(
         )
     }
     val blurPx = with(density) { 14.dp.toPx() }
+    val iconColor = MochiTheme.colorScheme.primary
     Box(
         modifier
             .graphicsLayer {
@@ -219,24 +221,25 @@ private fun GlassDownloadMark(
             val cy = size.height / 2f
             val unit = size.minDimension / 168f
             val stroke = 7.5f * unit
-            iconPath.reset()
-            iconPath.apply {
-                moveTo(cx, cy - 35f * unit)
-                lineTo(cx, cy + 22f * unit)
-                moveTo(cx - 21f * unit, cy + 2f * unit)
-                lineTo(cx, cy + 23f * unit)
-                lineTo(cx + 21f * unit, cy + 2f * unit)
-                moveTo(cx - 39f * unit, cy + 30f * unit)
-                lineTo(cx - 39f * unit, cy + 43f * unit)
-                quadraticTo(cx - 39f * unit, cy + 51f * unit, cx - 31f * unit, cy + 51f * unit)
+            // Trace starts at the tray's bottom-left and finishes at the arrowhead's right endpoint.
+            val iconPath = Path().apply {
+                moveTo(cx - 31f * unit, cy + 51f * unit)
                 lineTo(cx + 31f * unit, cy + 51f * unit)
                 quadraticTo(cx + 39f * unit, cy + 51f * unit, cx + 39f * unit, cy + 43f * unit)
                 lineTo(cx + 39f * unit, cy + 30f * unit)
+                moveTo(cx - 39f * unit, cy + 30f * unit)
+                lineTo(cx - 39f * unit, cy + 43f * unit)
+                quadraticTo(cx - 39f * unit, cy + 51f * unit, cx - 31f * unit, cy + 51f * unit)
+                moveTo(cx, cy + 22f * unit)
+                lineTo(cx, cy - 35f * unit)
+                moveTo(cx - 21f * unit, cy + 2f * unit)
+                lineTo(cx, cy + 23f * unit)
+                lineTo(cx + 21f * unit, cy + 2f * unit)
             }
             translate(left = 0f, top = -p * 1.5f * unit) {
                 drawPath(
                     path = iconPath,
-                    color = MochiTheme.colorScheme.primary,
+                    color = iconColor,
                     style = Stroke(
                         width = stroke * (1f + p * 0.08f),
                         cap = StrokeCap.Round,
@@ -350,8 +353,8 @@ private fun Modifier.downloadGlassInk(
             android.graphics.RenderEffect.createBlurEffect(
                 blurRadius,
                 blurRadius,
-                android.graphics.Shader.TileMode.DECAL,
                 effect,
+                android.graphics.Shader.TileMode.DECAL,
             ).asComposeRenderEffect()
         } else {
             effect.asComposeRenderEffect()
