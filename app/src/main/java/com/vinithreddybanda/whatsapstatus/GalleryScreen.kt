@@ -54,7 +54,7 @@ import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.rememberMochiNavigator
@@ -93,9 +93,8 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     Box(Modifier.fillMaxSize().background(Color.Black)) {
         MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { route ->
             if (route == "about") {
-                MochiLazyLargeTitleScaffold(
+                MochiLazyCompactTitleScaffold(
                     title = "About",
-                    subtitle = "Status Saver",
                     navigationIcon = { MochiBackButton() },
                     actions = {
                         MochiBarButton("Done", onClick = { nav.pop() }, navId = "status-saver.about")
@@ -356,7 +355,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                         }
                     }
                     else -> item(key = "empty") {
-                        EmptyGallery(if (pageIndex == 3) "Nothing saved yet" else "No statuses found", "")
+                        EmptyGallery(if (pageIndex == 3) "Nothing saved yet" else "No statuses found")
                     }
                 }
             }
@@ -578,7 +577,7 @@ private fun StatusCard(
 }
 
 @Composable
-private fun EmptyGallery(title: String, subtitle: String) {
+private fun EmptyGallery(title: String) {
     Column(
         Modifier.fillMaxWidth().padding(vertical = 56.dp, horizontal = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
