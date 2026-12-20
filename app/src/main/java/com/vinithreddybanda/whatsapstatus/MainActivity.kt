@@ -24,6 +24,9 @@ import ui.feice.mochi.theme.LocalMochiSymbolWeight
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.mochiGlassMaterials
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
+import ui.feice.mochi.effect.content.MochiThemeRevealHost
+import ui.feice.mochi.effect.content.rememberMochiThemeRevealState
+import ui.feice.mochi.effect.content.revealIfShadeChanges
 
 class MainActivity : AppCompatActivity() {
     private val preferences by lazy { getSharedPreferences("app_preferences", MODE_PRIVATE) }
@@ -38,6 +41,7 @@ class MainActivity : AppCompatActivity() {
 
         var themeMode by mutableStateOf(preferences.getString("theme_mode", "System") ?: "System")
         setContent {
+            val themeReveal = rememberMochiThemeRevealState()
             val poppins = FontFamily(Font(R.font.poppins_semibold, FontWeight.SemiBold))
             val dark = when (themeMode) {
                 "Light" -> false
@@ -45,6 +49,7 @@ class MainActivity : AppCompatActivity() {
                 else -> isSystemInDarkTheme()
             }
             val frosted = MochiGlass(style = MochiGlassStyle.Frosted)
+            MochiThemeRevealHost(state = themeReveal) {
             MochiIosTheme(
                 isDark = dark,
                 pureBlackDark = true,
@@ -70,12 +75,20 @@ class MainActivity : AppCompatActivity() {
                         GalleryScreen(
                             themeMode = themeMode,
                             onThemeModeChange = { mode ->
-                                themeMode = mode
-                                preferences.edit().putString("theme_mode", mode).apply()
+                                val nextDark = when (mode) {
+                                    "Light" -> false
+                                    "Dark" -> true
+                                    else -> isSystemInDarkTheme()
+                                }
+                                themeReveal.revealIfShadeChanges(dark, nextDark) {
+                                    themeMode = mode
+                                    preferences.edit().putString("theme_mode", mode).apply()
+                                }
                             },
                         )
                     }
                 }
+            }
             }
         }
     }
