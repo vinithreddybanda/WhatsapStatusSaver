@@ -84,6 +84,14 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.core.tween
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.ui.graphics.graphicsLayer
+import ui.feice.mochi.effect.content.mochiBlurAlpha
+import ui.feice.mochi.effect.content.mochiBlur
+import androidx.compose.ui.res.painterResource
 
 @Composable
 fun GalleryScreen(
@@ -158,14 +166,9 @@ private fun GalleryPage(
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
-    var showAccessSheet by remember { mutableStateOf(!hasPermission) }
 
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
-    val permissionSheet = rememberMochiSheetState(
-        detents = listOf(MochiSheetDetent.Large),
-        initial = MochiSheetDetent.Large,
-    )
     val settingsSheet = rememberMochiSheetState(
         detents = listOf(MochiSheetDetent.Large),
         initial = MochiSheetDetent.Large,
@@ -233,14 +236,15 @@ private fun GalleryPage(
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(hasPermission, showAccessSheet, isActive) {
-        if (!isActive) return@LaunchedEffect
-        if (hasPermission) {
-            showAccessSheet = false
-            viewModel.getStatuses()
-            permissionSheet.hide()
-        } else if (showAccessSheet && !showOnboarding) {
-            permissionSheet.show()
+    LaunchedEffect(hasPermission, isActive) {
+        if (isActive && hasPermission) viewModel.getStatuses()
+    }
+    LaunchedEffect(hasPermission, onboardingStep, showOnboarding) {
+        if (hasPermission && showOnboarding && onboardingStep == 1) {
+            context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+                .edit().putBoolean("onboarding_complete", true).apply()
+            showOnboarding = false
+            onboardingVisible = false
         }
     }
 
@@ -657,125 +661,110 @@ private fun GalleryPage(
         }
 
         if (isActive && showOnboarding && onboardingVisible) {
-            val onboardingTitle = when (onboardingStep) {
-                0 -> "Your statuses.\nBeautifully saved."
-                1 -> "Every moment.\nOne clean gallery."
-                else -> "Private by design.\nAlways on device."
+            var iconStarted by remember { mutableStateOf(false) }
+            LaunchedEffect(onboardingStep) {
+                if (onboardingStep == 0) {
+                    iconStarted = false
+                    delay(180)
+                    iconStarted = true
+                }
             }
-            val onboardingDescription = when (onboardingStep) {
-                0 -> "A focused space for the photos and videos shared with you."
-                1 -> "Preview media, play videos, and save what matters in seconds."
-                else -> "Your status media stays on your device. You stay in control."
-            }
-            Box(
+            val iconScale by animateFloatAsState(
+                targetValue = if (iconStarted) 1f else 0.7f,
+                animationSpec = spring(dampingRatio = 0.55f, stiffness = 170f),
+                label = "mochi-app-icon-scale",
+            )
+            val inkProgress by animateFloatAsState(
+                targetValue = if (onboardingStep == 0) 1f else 0f,
+                animationSpec = tween(1050, easing = FastOutSlowInEasing),
+                label = "mochi-app-name-reveal",
+            )
+            Column(
                 Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding(),
-                contentAlignment = Alignment.Center,
+                horizontalAlignment = Alignment.CenterHorizontally,
             ) {
-                Column(
-                    Modifier.fillMaxWidth().padding(horizontal = 30.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(18.dp),
-                ) {
-                    MochiLucideIcon("images", size = 46.dp, contentDescription = null)
-                    AnimatedOnboardingTitle(onboardingTitle, onboardingStep)
-                    androidx.compose.material3.Text(
-                        onboardingDescription,
-                        color = Color(0xFFB8B8C0),
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
-                    Row(
-                        horizontalArrangement = Arrangement.spacedBy(7.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        repeat(3) { index ->
-                            Box(
-                                Modifier
-                                    .width(if (index == onboardingStep) 22.dp else 6.dp)
-                                    .height(6.dp)
-                                    .clip(MochiRoundedRectangle(8.dp))
-                                    .background(
-                                        if (index == onboardingStep) Color.White
-                                        else Color.White.copy(alpha = 0.28f),
-                                    ),
-                            )
-                        }
-                    }
-                    Spacer(Modifier.height(12.dp))
-                    MochiButton(
-                        onClick = {
-                            if (onboardingStep < 2) {
-                                onboardingStep++
-                            } else {
-                                context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
-                                    .edit().putBoolean("onboarding_complete", true).apply()
-                                showOnboarding = false
-                                onboardingVisible = false
+                Spacer(Modifier.weight(1f))
+                if (onboardingStep == 0) {
+                    Image(
+                        painter = painterResource(R.mipmap.ic_launcher),
+                        contentDescription = "Status Saver",
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .size(168.dp)
+                            .graphicsLayer {
+                                scaleX = iconScale
+                                scaleY = iconScale
+                                alpha = if (iconStarted) 1f else 0f
+                                mochiBlurAlpha(if (iconStarted) 1f else 0f, if (iconStarted) 0.dp else 14.dp, continuous = true)
                             }
-                        },
-                        style = MochiButtonStyle.Glass,
-                        modifier = Modifier.fillMaxWidth(),
+                            .mochiBlur(continuous = true) { if (iconStarted) 0.dp else 14.dp },
+                    )
+                    Spacer(Modifier.height(20.dp))
+                    Box(
+                        Modifier.fillMaxWidth().height(96.dp).padding(horizontal = 24.dp),
+                        contentAlignment = Alignment.Center,
                     ) {
                         androidx.compose.material3.Text(
-                            if (onboardingStep < 2) "Continue" else "Get started",
-                            fontWeight = FontWeight.SemiBold,
+                            text = "Status Saver",
+                            style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
+                            fontWeight = FontWeight.Bold,
+                            color = Color.White,
+                            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                            modifier = Modifier.graphicsLayer {
+                                alpha = inkProgress
+                                scaleX = 0.96f + 0.04f * inkProgress
+                                scaleY = 0.96f + 0.04f * inkProgress
+                                mochiBlurAlpha(inkProgress, 10.dp * (1f - inkProgress), continuous = true)
+                            }.mochiBlur(continuous = true) { 10.dp * (1f - inkProgress) },
                         )
                     }
-                    if (onboardingStep > 0) {
-                        MochiBarIconButton(onClick = { onboardingStep-- }) {
-                            MochiLucideIcon("arrow-left", contentDescription = "Previous introduction page")
-                        }
+                } else {
+                    MochiLucideIcon("folder-open", size = 52.dp, contentDescription = null)
+                    Spacer(Modifier.height(24.dp))
+                    androidx.compose.material3.Text(
+                        "Allow access",
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.Bold,
+                        color = Color.White,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(10.dp))
+                    androidx.compose.material3.Text(
+                        "Status Saver needs access to display and save WhatsApp status media stored on your device.",
+                        color = Color(0xFFB8B8C0),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                        style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                    )
+                }
+                Spacer(Modifier.weight(1f))
+                Row(
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    repeat(2) { index ->
+                        Box(
+                            Modifier.size(6.dp).clip(MochiRoundedRectangle(6.dp))
+                                .background(if (index == onboardingStep) Color.White else Color.White.copy(alpha = 0.28f)),
+                        )
                     }
                 }
-            }
-        }
-
-        MochiSheet(state = permissionSheet, onDismiss = { showAccessSheet = false }) {
-            MochiSheetHeader(
-                title = "Allow gallery access",
-                navigationIcon = {
-                    MochiBarIconButton(onClick = { showAccessSheet = false; permissionSheet.hide() }) {
-                        MochiLucideIcon("x", contentDescription = "Close")
-                    }
-                },
-            )
-            MochiSheetContent {
-                Column(
-                    Modifier.fillMaxWidth().padding(24.dp),
-                    horizontalAlignment = Alignment.CenterHorizontally,
-                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                Spacer(Modifier.height(12.dp))
+                MochiButton(
+                    onClick = {
+                        if (onboardingStep == 0) onboardingStep = 1 else requestAccess()
+                    },
+                    style = MochiButtonStyle.Glass,
+                    modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+                    minHeight = 54.dp,
                 ) {
-                    MochiLucideIcon("folder-open", size = 36.dp, contentDescription = null)
                     androidx.compose.material3.Text(
-                        "Status Saver needs access to the WhatsApp status folder to display, save and share media already on your device.",
+                        if (onboardingStep == 0) "Continue" else "Allow access",
                         fontWeight = FontWeight.SemiBold,
                     )
-                    MochiButton(onClick = { showAccessSheet = false; permissionSheet.hide(); requestAccess() }) {
-                        androidx.compose.material3.Text("Continue", fontWeight = FontWeight.Bold)
-                    }
                 }
+                Spacer(Modifier.height(16.dp))
             }
         }
-    }
-}
-
-@Composable
-private fun AnimatedOnboardingTitle(title: String, step: Int) {
-    val displayTitle = title.replace("\\n", "\n")
-    var visibleCharacters by remember(step) { mutableIntStateOf(0) }
-    LaunchedEffect(displayTitle, step) {
-        visibleCharacters = 0
-        for (index in 1..displayTitle.length) {
-            visibleCharacters = index
-            delay(24)
-        }
-    }
-    androidx.compose.material3.Text(
-        text = displayTitle.take(visibleCharacters),
-        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
-        fontWeight = FontWeight.Bold,
-        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        color = Color.White,
-    )
 }
 
 @Composable
