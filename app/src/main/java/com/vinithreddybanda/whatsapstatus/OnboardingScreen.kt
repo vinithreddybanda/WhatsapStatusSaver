@@ -26,19 +26,17 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.launch
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.content.mochiBlurReveal
 import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
-import ui.feice.mochi.navigation.MochiButtonDefaults
+import ui.feice.mochi.basic.MochiButtonDefaults
 import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
@@ -51,7 +49,6 @@ private const val StaggerMillis = 1300f
 @Composable
 internal fun OnboardingScreen() {
     val entrance = remember { Animatable(0f) }
-    val scope = rememberCoroutineScope()
     val haptics = rememberMochiHaptics()
 
     LaunchedEffect(Unit) {
@@ -127,7 +124,7 @@ internal fun OnboardingScreen() {
 
         MochiButton(
             onClick = {
-                scope.launch { haptics.tick() }
+                haptics.tick()
             },
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
