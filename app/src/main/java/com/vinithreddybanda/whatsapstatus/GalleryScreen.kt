@@ -386,7 +386,14 @@ private fun GalleryPage(
                 }
                 Box(Modifier.fillMaxSize()) {
                     if (status.isVideo) {
-                        VideoStatusPlayer(file = status.file)
+                        VideoStatusPlayer(
+                            file = status.file,
+                            onSwipe = { next ->
+                                val currentIndex = mediaKeys.indexOf(key.toString())
+                                val nextIndex = if (next) currentIndex + 1 else currentIndex - 1
+                                mediaKeys.getOrNull(nextIndex)?.let(lightbox::open)
+                            },
+                        )
                     } else {
                         var magnified by remember(key) { mutableStateOf(false) }
                         Image(
@@ -878,7 +885,7 @@ private fun AccessRequiredContent(onGrant: () -> Unit) {
 
 
 @Composable
-private fun VideoStatusPlayer(file: File) {
+private fun VideoStatusPlayer(file: File, onSwipe: (next: Boolean) -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val player = remember(file.absolutePath) {
@@ -924,7 +931,32 @@ private fun VideoStatusPlayer(file: File) {
         }
     }
 
-    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+    Box(
+        Modifier.fillMaxSize().pointerInput(file, onSwipe) {
+            awaitEachGesture {
+                val down = awaitFirstDown(requireUnconsumed = false, pass = PointerEventPass.Initial)
+                // Keep the playback seek/control region out of the gallery paging gesture.
+                if (down.position.y > size.height - 120.dp.toPx()) return@awaitEachGesture
+                var totalX = 0f
+                var totalY = 0f
+                while (true) {
+                    val event = awaitPointerEvent(PointerEventPass.Initial)
+                    val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                    if (change.pressed) {
+                        val delta = change.positionChange()
+                        totalX += delta.x
+                        totalY += delta.y
+                    } else {
+                        if (kotlin.math.abs(totalX) > 64.dp.toPx() &&
+                            kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                        ) onSwipe(totalX < 0f)
+                        break
+                    }
+                }
+            }
+        },
+        contentAlignment = Alignment.Center,
+    ) {
         AndroidView(
             factory = { viewContext ->
                 PlayerView(viewContext).apply {
