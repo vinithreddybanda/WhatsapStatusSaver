@@ -164,6 +164,7 @@ private fun GalleryPage(
             .getBoolean("onboarding_complete", false))
     }
     var onboardingVisible by remember { mutableStateOf(false) }
+    var onboardingStep by rememberSaveable { mutableIntStateOf(0) }
     LaunchedEffect(showOnboarding) {
         if (showOnboarding) {
             delay(280)
@@ -570,6 +571,7 @@ private fun GalleryPage(
                             leading = { MochiLucideIcon("sparkles") },
                             onClick = {
                                 settingsSheet.hide()
+                                onboardingStep = 0
                                 showOnboarding = true
                                 onboardingVisible = true
                             },
@@ -627,17 +629,27 @@ private fun GalleryPage(
         }
 
         if (showOnboarding && onboardingVisible) {
+            val onboardingTitle = when (onboardingStep) {
+                0 -> "Your statuses.\\nBeautifully saved."
+                1 -> "Every moment.\\nOne clean gallery."
+                else -> "Private by design.\\nAlways on device."
+            }
+            val onboardingDescription = when (onboardingStep) {
+                0 -> "A focused space for the photos and videos shared with you."
+                1 -> "Preview media, play videos, and save what matters in seconds."
+                else -> "Your status media stays on your device. You stay in control."
+            }
+            var reveal by remember(onboardingStep) { mutableStateOf(false) }
+            val titleAlpha by androidx.compose.animation.core.animateFloatAsState(
+                targetValue = if (reveal) 1f else 0f,
+                animationSpec = androidx.compose.animation.core.tween(850),
+                label = "welcome-title",
+            )
+            LaunchedEffect(onboardingStep) { reveal = true }
             Box(
                 Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding(),
                 contentAlignment = Alignment.Center,
             ) {
-                var reveal by remember { mutableStateOf(false) }
-                val titleAlpha by androidx.compose.animation.core.animateFloatAsState(
-                    targetValue = if (reveal) 1f else 0f,
-                    animationSpec = androidx.compose.animation.core.tween(900),
-                    label = "welcome-title",
-                )
-                LaunchedEffect(Unit) { reveal = true }
                 Column(
                     Modifier.fillMaxWidth().padding(horizontal = 30.dp),
                     horizontalAlignment = Alignment.CenterHorizontally,
@@ -645,29 +657,58 @@ private fun GalleryPage(
                 ) {
                     MochiLucideIcon("images", size = 46.dp, contentDescription = null)
                     androidx.compose.material3.Text(
-                        "Your statuses.\nBeautifully saved.",
+                        onboardingTitle,
                         modifier = Modifier.graphicsLayer { alpha = titleAlpha },
                         style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
                         fontWeight = FontWeight.SemiBold,
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
                     androidx.compose.material3.Text(
-                        "Browse, preview and save the photos and videos shared with you.",
+                        onboardingDescription,
                         color = Color(0xFFB8B8C0),
                         textAlign = androidx.compose.ui.text.style.TextAlign.Center,
                     )
-                    Spacer(Modifier.height(18.dp))
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(7.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        repeat(3) { index ->
+                            Box(
+                                Modifier
+                                    .width(if (index == onboardingStep) 22.dp else 6.dp)
+                                    .height(6.dp)
+                                    .clip(MochiRoundedRectangle(8.dp))
+                                    .background(
+                                        if (index == onboardingStep) Color.White
+                                        else Color.White.copy(alpha = 0.28f),
+                                    ),
+                            )
+                        }
+                    }
+                    Spacer(Modifier.height(12.dp))
                     MochiButton(
                         onClick = {
-                            context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
-                                .edit().putBoolean("onboarding_complete", true).apply()
-                            showOnboarding = false
-                            onboardingVisible = false
+                            if (onboardingStep < 2) {
+                                onboardingStep++
+                            } else {
+                                context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+                                    .edit().putBoolean("onboarding_complete", true).apply()
+                                showOnboarding = false
+                                onboardingVisible = false
+                            }
                         },
                         style = MochiButtonStyle.Glass,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
-                        androidx.compose.material3.Text("Get started", fontWeight = FontWeight.SemiBold)
+                        androidx.compose.material3.Text(
+                            if (onboardingStep < 2) "Continue" else "Get started",
+                            fontWeight = FontWeight.SemiBold,
+                        )
+                    }
+                    if (onboardingStep > 0) {
+                        MochiBarIconButton(onClick = { onboardingStep-- }) {
+                            MochiLucideIcon("arrow-left", contentDescription = "Previous introduction page")
+                        }
                     }
                 }
             }
