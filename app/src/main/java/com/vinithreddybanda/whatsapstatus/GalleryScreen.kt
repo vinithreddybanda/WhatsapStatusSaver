@@ -395,7 +395,10 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                         modifier = Modifier.fillMaxSize(),
                     )
                     if (status.isVideo) {
-                        MochiButton(onClick = { openStatusFile(context, status.file) }) {
+                        MochiButton(
+                            onClick = { openStatusFile(context, status.file) },
+                            style = MochiButtonStyle.Glass,
+                        ) {
                             MochiLucideIcon("play", contentDescription = "Play video")
                             androidx.compose.material3.Text("Play video")
                         }
@@ -687,7 +690,11 @@ private fun StatusCard(
                     MochiLucideIcon("play", size = 25.dp, contentDescription = "Play video", tint = Color.White)
                 }
             }
-            MochiIconButton(onClick = onOptions, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+            MochiIconButton(
+                onClick = onOptions,
+                style = MochiButtonStyle.Glass,
+                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
+            ) {
                 MochiLucideIcon("more-horizontal", contentDescription = "Status options")
             }
         }
