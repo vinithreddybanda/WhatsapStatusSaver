@@ -8,6 +8,14 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Environment
 import android.provider.Settings
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.ui.input.pointer.PointerEventPass
+import androidx.compose.ui.input.pointer.positionChange
+import androidx.compose.ui.input.pointer.consume
+import androidx.compose.foundation.layout.navigationBarsPadding
+import ui.feice.mochi.basic.MochiActivityIndicator
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.Image
@@ -16,8 +24,6 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.background
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
-import androidx.compose.animation.core.Animatable
-import androidx.compose.animation.core.spring
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -47,8 +53,6 @@ import ui.feice.mochi.basic.*
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiToastState
-import ui.feice.mochi.basic.MochiNotificationHost
-import ui.feice.mochi.basic.rememberMochiNotificationState
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
@@ -56,7 +60,6 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
-import ui.feice.mochi.navigation.MochiBackButton
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -66,8 +69,6 @@ import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import androidx.compose.runtime.saveable.rememberSaveable
-import kotlinx.coroutines.delay
-import ui.feice.mochi.effect.content.MochiBlurText
 
 @Composable
 fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
@@ -82,142 +83,58 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     val tabState = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator("home")
     val toast = rememberMochiToastState()
-    val context = LocalContext.current
-    val onboardingPrefs = remember(context) {
-        context.getSharedPreferences("status_saver_onboarding", Context.MODE_PRIVATE)
-    }
-    var showOnboarding by rememberSaveable {
-        mutableStateOf(!onboardingPrefs.getBoolean("completed", false))
-    }
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { route ->
-            if (route == "about") {
-                MochiLazyCompactTitleScaffold(
-                    title = "About",
-                    navigationIcon = { MochiBackButton() },
-                    actions = {
-                        MochiBarButton("Done", onClick = { nav.pop() }, navId = "status-saver.about")
-                    },
-                ) {
-                    item {
-                        MochiListSection(header = "Built with Mochi") {
-                            MochiListRow(title = "iOS appearance", subtitle = "Pure-black canvas and frosted glass")
-                            MochiListRow(title = "Adaptive materials", subtitle = "Frosted fallback on older Android")
-                            MochiListRow(title = "Motion and navigation", subtitle = "Spring transitions and predictive back")
-                        }
-                    }
-                }
-            } else {
-                MochiTabScaffold(
-            items = tabs,
-            adaptiveNavigation = false,
-            state = tabState,
-            behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
-            collapseOnScroll = true,
-            onSelect = { index ->
-                viewModel.onTabSelected(
-                    when (index) {
-                        1 -> StatusTab.Images
-                        2 -> StatusTab.Videos
-                        3 -> StatusTab.Saved
-                        else -> StatusTab.All
-                    },
-                )
-            },
-            background = Color.Black,
-        ) { index ->
-            GalleryPage(
-                viewModel = viewModel,
-                pageIndex = index,
-                isActive = tabState.selectedIndex == index,
-                toast = toast,
-                onOpenAbout = { nav.push("about") },
-            )
+        MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) {
+            androidx.activity.compose.BackHandler(enabled = tabState.selectedIndex != 0) {
+                tabState.select(0)
+                viewModel.onTabSelected(StatusTab.All)
             }
+            MochiTabScaffold(
+                items = tabs,
+                adaptiveNavigation = false,
+                state = tabState,
+                behavior = MochiTabBarDefaults.iconOnlyBehavior(selectedLabelOnly = true),
+                collapseOnScroll = true,
+                onSelect = { index ->
+                    viewModel.onTabSelected(
+                        when (index) {
+                            1 -> StatusTab.Images
+                            2 -> StatusTab.Videos
+                            3 -> StatusTab.Saved
+                            else -> StatusTab.All
+                        },
+                    )
+                },
+                background = Color.Black,
+            ) { index ->
+                GalleryPage(
+                    viewModel = viewModel,
+                    pageIndex = index,
+                    isActive = tabState.selectedIndex == index,
+                    toast = toast,
+                )
             }
         }
         MochiToastHost(state = toast)
-        if (showOnboarding) {
-            StatusSaverOnboarding(
-                onContinue = {
-                    onboardingPrefs.edit().putBoolean("completed", true).apply()
-                    showOnboarding = false
-                },
-            )
-        }
     }
 }
 
 @Composable
-private fun StatusSaverOnboarding(onContinue: () -> Unit) {
-    val reveal = remember { Animatable(0f) }
-    LaunchedEffect(Unit) {
-        delay(180)
-        reveal.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 210f))
-    }
-    Box(
-        Modifier
-            .fillMaxSize()
-            .background(Color.Black),
-        contentAlignment = Alignment.Center,
-    ) {
-        Column(
-            Modifier.fillMaxWidth().padding(horizontal = 32.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.spacedBy(14.dp),
-        ) {
-            Box(
-                Modifier.size(76.dp),
-                contentAlignment = Alignment.Center,
-            ) {
-                MochiLucideIcon(
-                    "images",
-                    size = 42.dp,
-                    tint = Color(0xFF25D366),
-                    contentDescription = null,
-                )
-            }
-            MochiBlurText(
-                if (reveal.value > 0.92f) "Status Saver" else "",
-                style = androidx.compose.material3.MaterialTheme.typography.displaySmall.copy(
-                    fontWeight = FontWeight.SemiBold,
-                ),
-                color = Color.White,
-            )
-            androidx.compose.material3.Text(
-                "Your stories. Kept beautifully.",
-                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
-                color = Color(0xFF9A9A9F),
-            )
-            Spacer(Modifier.height(22.dp))
-            MochiButton(
-                onClick = onContinue,
-                style = MochiButtonStyle.ProminentGlass,
-                modifier = Modifier.fillMaxWidth(),
-                minHeight = 54.dp,
-            ) {
-                androidx.compose.material3.Text("Continue")
-                MochiLucideIcon("arrow-right", contentDescription = null)
-            }
-        }
-    }
-}
-
-@Composable
-private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean, toast: MochiToastState, onOpenAbout: () -> Unit) {
+private fun GalleryPage(
+    viewModel: MainViewModel,
+    pageIndex: Int,
+    isActive: Boolean,
+    toast: MochiToastState,
+) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
     var showAccessSheet by remember { mutableStateOf(!hasPermission) }
-    var selectedStatus by remember { mutableStateOf<Status?>(null) }
-    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
     val permissionSheet = rememberMochiSheetState()
-    val actionsSheet = rememberMochiSheetState()
-    val indexingNotification = rememberMochiNotificationState()
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -267,22 +184,6 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
             permissionSheet.show()
         }
     }
-    LaunchedEffect(viewModel.isFetching, hasPermission, isActive) {
-        if (!isActive || !hasPermission || !viewModel.isFetching) {
-            indexingNotification.dismiss()
-        } else {
-            indexingNotification.show(
-                title = "Indexing statuses",
-                message = "New media will appear as soon as indexing finishes.",
-                time = "now",
-                icon = { MochiLucideIcon("scan-search") },
-            )
-        }
-    }
-    LaunchedEffect(selectedStatus, isActive) {
-        if (!isActive) return@LaunchedEffect
-        if (selectedStatus != null) actionsSheet.show() else actionsSheet.hide()
-    }
 
     val activeFilter = when (pageIndex) {
         1 -> StatusTab.Images
@@ -290,8 +191,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
         3 -> StatusTab.Saved
         else -> StatusTab.All
     }
-    val visible = viewModel.getVisibleStatusesForTab(activeFilter)
-    val rows = remember(visible) { visible.chunked(2).map { it[0] to it.getOrNull(1) } }
+    val visible = viewModel.getStatusesForTab(activeFilter)
+    val mediaKeys = remember(visible) { visible.map { it.path } }
     val allMedia = remember(viewModel.statusList, viewModel.savedStatusList) {
         (viewModel.statusList + viewModel.savedStatusList).distinctBy { it.path }.associateBy { it.path }
     }
@@ -299,23 +200,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
     Box(Modifier.fillMaxSize()) {
         MochiLazyCompactTitleScaffold(
             title = "Status Saver",
-            onRefresh = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
-            actions = {
-                MochiBarIconButton(
-                    onClick = onOpenAbout,
-                    navId = "status-saver.about",
-                    contentKey = "info",
-                ) {
-                    MochiLucideIcon("info", contentDescription = "About Status Saver")
-                }
-                MochiBarIconButton(
-                    onClick = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
-                    enabled = hasPermission,
-                    navId = "status-saver.refresh",
-                    contentKey = "refresh",
-                ) {
-                    MochiLucideIcon("refresh-cw", contentDescription = "Refresh statuses")
-                }
+            onRefresh = {
+                if (hasPermission) viewModel.getStatuses(forceRefresh = true)
             },
             modifier = Modifier.fillMaxSize().mochiBackdropSource(backdrop),
         ) {
@@ -323,40 +209,51 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                 item(key = "permission-required") {
                     AccessRequiredContent(onGrant = requestAccess)
                 }
-            }
-
-            if (hasPermission) {
-                when {
-                    visible.isNotEmpty() -> {
-                        items(rows, key = { it.first.path }, contentType = { "status-row" }) { pair ->
-                            Row(
-                                Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 3.dp),
-                                horizontalArrangement = Arrangement.spacedBy(8.dp),
-                                verticalAlignment = Alignment.Top,
-                            ) {
-                                StatusCard(pair.first, lightbox, Modifier.weight(1f)) { selectedStatus = pair.first }
-                                if (pair.second != null) {
-                                    StatusCard(pair.second!!, lightbox, Modifier.weight(1f)) { selectedStatus = pair.second }
-                                } else Spacer(Modifier.weight(1f))
+            } else if (visible.isNotEmpty()) {
+                item(key = "bento-gallery") {
+                    val leftColumn = visible.filterIndexed { index, _ -> index % 2 == 0 }
+                    val rightColumn = visible.filterIndexed { index, _ -> index % 2 != 0 }
+                    Row(
+                        Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(10.dp),
+                        verticalAlignment = Alignment.Top,
+                    ) {
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            leftColumn.forEach { status ->
+                                StatusCard(status, lightbox, Modifier.fillMaxWidth()) {
+                                    lightbox.open(status.path)
+                                }
                             }
                         }
-                        if (viewModel.isFetching && viewModel.selectedTab != StatusTab.Saved) {
-                            item(key = "loading-more") {
-                                MochiListSection { MochiListRow(title = "Loading more statuses", loading = true) }
+                        Column(
+                            Modifier.weight(1f),
+                            verticalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            rightColumn.forEach { status ->
+                                StatusCard(status, lightbox, Modifier.fillMaxWidth()) {
+                                    lightbox.open(status.path)
+                                }
                             }
                         }
                     }
-                    (viewModel.isFetching && activeFilter != StatusTab.Saved) ||
-                        (viewModel.isSavedFetching && activeFilter == StatusTab.Saved) -> {
-                        item(key = "loading") {
-                            MochiListSection {
-                                MochiListRow(title = "Finding statuses", loading = true)
-                            }
-                        }
+                }
+            } else if (viewModel.isFetching ||
+                (activeFilter == StatusTab.Saved && viewModel.isSavedFetching)
+            ) {
+                item(key = "loading") {
+                    Box(
+                        Modifier.fillMaxWidth().padding(vertical = 40.dp),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        MochiActivityIndicator(size = 28.dp)
                     }
-                    else -> item(key = "empty") {
-                        EmptyGallery(if (pageIndex == 3) "Nothing saved yet" else "No statuses found")
-                    }
+                }
+            } else {
+                item(key = "empty") {
+                    EmptyGallery(if (pageIndex == 3) "Nothing saved yet" else "No statuses found")
                 }
             }
         }
@@ -366,8 +263,14 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
             backdrop = backdrop,
             targetAspectRatio = 3f / 4f,
             caption = { key ->
-                allMedia[key]?.let {
-                    androidx.compose.material3.Text(it.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                allMedia[key]?.let { status ->
+                    androidx.compose.material3.Text(
+                        status.title,
+                        color = Color.White,
+                        fontWeight = FontWeight.Bold,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
                 }
             },
         ) { key ->
@@ -381,20 +284,124 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                         .apply { if (status.isVideo) decoderFactory(VideoFrameDecoder.Factory()) }
                         .build()
                 }
-                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Box(Modifier.fillMaxSize()) {
                     Image(
                         painter = rememberAsyncImagePainter(request),
-                        contentDescription = null,
+                        contentDescription = if (status.isVideo) "Video status" else "Image status",
                         contentScale = ContentScale.Fit,
-                        modifier = Modifier.fillMaxSize(),
+                        modifier = Modifier
+                            .fillMaxSize()
+                            .pointerInput(key, mediaKeys) {
+                                var totalX = 0f
+                                var totalY = 0f
+                                awaitEachGesture {
+                                    val down = awaitFirstDown(
+                                        requireUnconsumed = false,
+                                        pass = PointerEventPass.Initial,
+                                    )
+                                    totalX = 0f
+                                    totalY = 0f
+                                    while (true) {
+                                        val event = awaitPointerEvent(PointerEventPass.Initial)
+                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                        if (change.pressed) {
+                                            val delta = change.positionChange()
+                                            totalX += delta.x
+                                            totalY += delta.y
+                                            if (kotlin.math.abs(totalX) > viewConfiguration.touchSlop &&
+                                                kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                                            ) {
+                                                change.consume()
+                                            }
+                                        } else {
+                                            val threshold = 64.dp.toPx()
+                                            if (kotlin.math.abs(totalX) > threshold &&
+                                                kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                                            ) {
+                                                val currentIndex = mediaKeys.indexOf(key)
+                                                val nextIndex = if (totalX < 0f) currentIndex + 1 else currentIndex - 1
+                                                mediaKeys.getOrNull(nextIndex)?.let(lightbox::open)
+                                            }
+                                            break
+                                        }
+                                    }
+                                }
+                            },
                     )
-                    if (status.isVideo) {
-                        MochiButton(
-                            onClick = { openStatusFile(context, status.file) { toast.show(it) } },
+                    Row(
+                        Modifier
+                            .align(Alignment.BottomCenter)
+                            .navigationBarsPadding()
+                            .padding(bottom = 22.dp)
+                            .clip(MochiRoundedRectangle(28.dp))
+                            .background(Color(0x3318181C))
+                            .padding(horizontal = 8.dp, vertical = 6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        if (pageIndex == 3) {
+                            MochiIconButton(
+                                onClick = {
+                                    viewModel.deleteSavedStatusWithUndo(status) { ok ->
+                                        if (ok) {
+                                            toast.showUndo(
+                                                title = "Deleted",
+                                                actionLabel = "Undo",
+                                                durationMillis = 5000,
+                                            ) {
+                                                viewModel.undoDeleteSavedStatus(status) { restored ->
+                                                    if (!restored) toast.show("Couldn't restore this status")
+                                                }
+                                            }
+                                        } else {
+                                            toast.show("Couldn't delete this status")
+                                        }
+                                        lightbox.dismiss()
+                                    }
+                                },
+                                style = MochiButtonStyle.Glass,
+                            ) {
+                                MochiLucideIcon("trash-2", size = 22.dp, contentDescription = "Delete")
+                            }
+                        } else {
+                            MochiIconButton(
+                                onClick = {
+                                    viewModel.saveStatus(status) { ok ->
+                                        if (!ok) toast.show("Couldn't save this status")
+                                        lightbox.dismiss()
+                                    }
+                                },
+                                style = MochiButtonStyle.Glass,
+                            ) {
+                                MochiLucideIcon("download", size = 22.dp, contentDescription = "Save")
+                            }
+                        }
+                        MochiIconButton(
+                            onClick = {
+                                lightbox.dismiss()
+                                shareStatusFile(context, status.file, true) { toast.show(it) }
+                            },
                             style = MochiButtonStyle.Glass,
                         ) {
-                            MochiLucideIcon("play", contentDescription = "Play video")
-                            androidx.compose.material3.Text("Play video")
+                            MochiLucideIcon("share-2", size = 22.dp, contentDescription = "Share")
+                        }
+                        MochiIconButton(
+                            onClick = {
+                                lightbox.dismiss()
+                                shareStatusFile(context, status.file, false) { toast.show(it) }
+                            },
+                            style = MochiButtonStyle.Glass,
+                        ) {
+                            MochiLucideIcon("message-circle", size = 22.dp, contentDescription = "Send to WhatsApp")
+                        }
+                        MochiIconButton(
+                            onClick = {
+                                lightbox.dismiss()
+                                openStatusFile(context, status.file) { toast.show(it) }
+                            },
+                            style = MochiButtonStyle.Glass,
+                        ) {
+                            MochiLucideIcon("external-link", size = 22.dp, contentDescription = "Open with")
                         }
                     }
                 }
@@ -419,90 +426,10 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                     MochiLucideIcon("folder-open", size = 36.dp, contentDescription = null)
                     androidx.compose.material3.Text(
                         "Status Saver needs access to the WhatsApp status folder to display, save and share media already on your device.",
+                        fontWeight = FontWeight.SemiBold,
                     )
                     MochiButton(onClick = { showAccessSheet = false; permissionSheet.hide(); requestAccess() }) {
-                        androidx.compose.material3.Text("Continue")
-                    }
-                }
-            }
-        }
-
-        MochiNotificationHost(state = indexingNotification)
-
-        MochiDialog(
-            visible = showDeleteDialog,
-            onDismissRequest = { showDeleteDialog = false },
-            title = "Delete saved status?",
-            message = "This removes the saved copy from Status Saver.",
-            icon = { MochiLucideIcon("trash-2", contentDescription = null) },
-            actions = persistentListOf(
-                MochiDialogAction("Cancel", MochiDialogActionRole.Cancel),
-                MochiDialogAction("Delete", MochiDialogActionRole.Destructive) {
-                    selectedStatus?.let { status ->
-                        viewModel.deleteStatus(status) { ok ->
-                            toast.show(if (ok) "Removed from saved" else "Couldn't delete this status")
-                            selectedStatus = null
-                        }
-                    }
-                },
-            ),
-        )
-
-        MochiSheet(state = actionsSheet, onDismiss = { selectedStatus = null }) {
-            selectedStatus?.let { status ->
-                MochiSheetHeader(
-                    title = "Status actions",
-                    navigationIcon = {
-                        MochiBarIconButton(onClick = { selectedStatus = null; actionsSheet.hide() }) {
-                            MochiLucideIcon("x", contentDescription = "Close")
-                        }
-                    },
-                )
-                MochiSheetContent {
-                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-                        MochiListSection {
-                            MochiListRow(
-                                title = status.title,
-                                subtitle = formatStatusTime(status.timestamp),
-                                leading = { MochiLucideIcon(if (status.isVideo) "video" else "image") },
-                            )
-                        }
-                        MochiListSection(header = "Actions") {
-                            if (pageIndex == 3) {
-                                MochiListRow(
-                                    title = "Delete saved status",
-                                    leading = { MochiLucideIcon("trash-2") },
-                                    destructive = true,
-                                    onClick = { showDeleteDialog = true },
-                                )
-                            } else {
-                                MochiListRow(
-                                    title = "Save to StatusSaver",
-                                    leading = { MochiLucideIcon("download") },
-                                    onClick = {
-                                        viewModel.saveStatus(status) { ok ->
-                                            if (ok) {
-                                                toast.showUndo("Saved to StatusSaver", actionLabel = "Undo") {
-                                                    viewModel.deleteStatus(status) { }
-                                                }
-                                            } else {
-                                                toast.show("Couldn't save this status")
-                                            }
-                                            selectedStatus = null
-                                        }
-                                    },
-                                )
-                            }
-                            MochiListRow(title = "Share", leading = { MochiLucideIcon("share-2") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, true) { toast.show(it) }
-                            })
-                            MochiListRow(title = "Send to WhatsApp", leading = { MochiLucideIcon("message-circle") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, false) { toast.show(it) }
-                            })
-                            MochiListRow(title = "Open with another app", leading = { MochiLucideIcon("external-link") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; openStatusFile(context, status.file) { toast.show(it) }
-                            })
-                        }
+                        androidx.compose.material3.Text("Continue", fontWeight = FontWeight.Bold)
                     }
                 }
             }
@@ -515,14 +442,14 @@ private fun StatusCard(
     status: Status,
     lightbox: MochiLightboxState,
     modifier: Modifier = Modifier,
-    onOptions: () -> Unit,
+    onClick: () -> Unit,
 ) {
     val context = LocalContext.current
     val cacheKey = remember(status.path, status.timestamp) { "${status.path}:${status.timestamp}" }
     val request = remember(cacheKey, status.isVideo) {
         ImageRequest.Builder(context)
             .data(status.file)
-            .size(512)
+            .size(640)
             .memoryCacheKey(cacheKey)
             .diskCacheKey(cacheKey)
             .memoryCachePolicy(CachePolicy.ENABLED)
@@ -532,18 +459,20 @@ private fun StatusCard(
             .build()
     }
     val painter = rememberAsyncImagePainter(request)
+    val thumbnailRatio = (status.aspectRatio ?: if (status.isVideo) 0.78f else 0.82f)
+        .coerceIn(0.62f, 1.42f)
+
     Column(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(0.78f)
+                .aspectRatio(thumbnailRatio)
                 .clip(MochiRoundedRectangle(18.dp))
                 .mochiLightboxSource(lightbox, key = status.path, cornerRadius = 18.dp)
-                .combinedClickable(
+                .clickable(
                     interactionSource = remember { MutableInteractionSource() },
                     indication = null,
-                    onClick = { lightbox.open(status.path) },
-                    onLongClick = { lightbox.open(status.path) },
+                    onClick = onClick,
                 ),
         ) {
             Image(
@@ -552,24 +481,15 @@ private fun StatusCard(
                 contentScale = ContentScale.Crop,
                 modifier = Modifier.fillMaxSize(),
             )
-            if (status.isVideo) {
-                Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
-                    MochiLucideIcon("play", size = 25.dp, contentDescription = "Play video", tint = Color.White)
-                }
-            }
-            MochiIconButton(
-                onClick = onOptions,
-                style = MochiButtonStyle.Glass,
-                modifier = Modifier.align(Alignment.TopEnd).padding(6.dp),
-            ) {
-                MochiLucideIcon("more-horizontal", contentDescription = "Status options")
-            }
         }
         androidx.compose.material3.Text(
             formatStatusTime(status.timestamp),
-            modifier = Modifier.padding(start = 3.dp, top = 7.dp, bottom = 3.dp),
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
+            modifier = Modifier.fillMaxWidth().padding(start = 3.dp, top = 6.dp, end = 3.dp),
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
+                fontWeight = FontWeight.Bold,
+            ),
             color = Color(0xFFB8B8C0),
+            textAlign = androidx.compose.ui.text.style.TextAlign.End,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
