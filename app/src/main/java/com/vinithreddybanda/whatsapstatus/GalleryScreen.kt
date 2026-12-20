@@ -151,8 +151,14 @@ private fun GalleryPage(
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
     val permissionSheet = rememberMochiSheetState()
-    val settingsSheet = rememberMochiSheetState()
-    val aboutSheet = rememberMochiSheetState()
+    val settingsSheet = rememberMochiSheetState(
+        detents = listOf(MochiSheetDetent.Large),
+        initial = MochiSheetDetent.Large,
+    )
+    val aboutSheet = rememberMochiSheetState(
+        detents = listOf(MochiSheetDetent.Large),
+        initial = MochiSheetDetent.Large,
+    )
     var showOnboarding by remember {
         mutableStateOf(!context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
             .getBoolean("onboarding_complete", false))
@@ -859,7 +865,7 @@ private fun VideoStatusPlayer(file: File) {
         }
         Column(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 88.dp),
             verticalArrangement = Arrangement.spacedBy(4.dp),
         ) {
             Slider(
