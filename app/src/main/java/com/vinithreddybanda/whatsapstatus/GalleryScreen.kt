@@ -826,6 +826,8 @@ private fun VideoStatusPlayer(file: File) {
         ExoPlayer.Builder(context).build().apply {
             setMediaItem(MediaItem.fromUri(file.toUri()))
             repeatMode = Player.REPEAT_MODE_OFF
+            setAudioAttributes(androidx.media3.common.AudioAttributes.DEFAULT, true)
+            setHandleAudioBecomingNoisy(true)
             prepare()
             playWhenReady = false
         }
