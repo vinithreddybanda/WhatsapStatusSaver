@@ -73,28 +73,30 @@ jobs:
           echo "tag=v$version_name" >> "$GITHUB_OUTPUT"
 
       - name: Create temporary signing keystore
-        env:
-          RELEASE_KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
-          RELEASE_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        id: signing
+        shell: bash
         run: |
           set -euo pipefail
-          for key in RELEASE_KEYSTORE_BASE64 RELEASE_STORE_PASSWORD RELEASE_KEY_ALIAS RELEASE_KEY_PASSWORD; do
-            if [[ -z "${!key}" ]]; then
-              echo "Missing required repository secret: $key" >&2
-              exit 1
-            fi
-          done
-          echo "$RELEASE_KEYSTORE_BASE64" | base64 --decode > "$GITHUB_WORKSPACE/release-keystore.jks"
-          test -s "$GITHUB_WORKSPACE/release-keystore.jks"
+          store_password="$(openssl rand -hex 32)"
+          key_password="$(openssl rand -hex 32)"
+          echo "::add-mask::$store_password"
+          echo "::add-mask::$key_password"
+          keytool -genkeypair -noprompt -v \
+            -keystore "$GITHUB_WORKSPACE/release-keystore.jks" \
+            -storepass "$store_password" \
+            -keypass "$key_password" \
+            -alias status-saver \
+            -keyalg RSA -keysize 3072 -validity 10000 \
+            -dname "CN=Status Saver, OU=Android, O=vinithreddybanda, L=Hyderabad, ST=Telangana, C=IN"
+          echo "store_password=$store_password" >> "$GITHUB_OUTPUT"
+          echo "key_password=$key_password" >> "$GITHUB_OUTPUT"
 
       - name: Build signed production APK
         env:
           SIGNING_STORE_FILE: ${{ github.workspace }}/release-keystore.jks
-          SIGNING_STORE_PASSWORD: ${{ secrets.RELEASE_STORE_PASSWORD }}
-          SIGNING_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
-          SIGNING_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+          SIGNING_STORE_PASSWORD: ${{ steps.signing.outputs.store_password }}
+          SIGNING_KEY_ALIAS: status-saver
+          SIGNING_KEY_PASSWORD: ${{ steps.signing.outputs.key_password }}
         run: |
           set -euo pipefail
           chmod +x ./gradlew
@@ -125,7 +127,7 @@ jobs:
         run: |
           gh release create "${{ steps.version.outputs.tag }}" "Status Saver.apk" \
             --title "Status Saver ${{ steps.version.outputs.version_name }}" \
-            --notes "Signed Status Saver APK. Built from commit $GITHUB_SHA."
+            --notes "Signed Status Saver APK. Built from commit $GITHUB_SHA. This build uses a temporary signing key; future APKs signed with a different key cannot update this installation."
 
       - name: Remove temporary signing keystore
         if: always()
