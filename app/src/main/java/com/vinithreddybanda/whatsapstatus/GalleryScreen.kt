@@ -13,7 +13,6 @@ import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.ui.input.pointer.PointerEventPass
 import androidx.compose.ui.input.pointer.positionChange
-import androidx.compose.ui.input.pointer.consume
 import androidx.compose.foundation.layout.navigationBarsPadding
 import ui.feice.mochi.basic.MochiActivityIndicator
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -85,7 +84,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     val toast = rememberMochiToastState()
 
     Box(Modifier.fillMaxSize().background(Color.Black)) {
-        MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) {
+        MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { _ ->
             androidx.activity.compose.BackHandler(enabled = tabState.selectedIndex != 0) {
                 tabState.select(0)
                 viewModel.onTabSelected(StatusTab.All)
