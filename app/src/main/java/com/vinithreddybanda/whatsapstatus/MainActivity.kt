@@ -3,6 +3,7 @@ package com.vinithreddybanda.whatsapstatus
 import android.os.Bundle
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
+import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.material3.LocalContentColor
@@ -36,6 +37,7 @@ class MainActivity : ComponentActivity() {
     }
 
     override fun onCreate(savedInstanceState: Bundle?) {
+        installSplashScreen()
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
 
@@ -56,7 +58,6 @@ class MainActivity : ComponentActivity() {
             }
             val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
 
-            // Match Mochi v0.6.6 DemoRoot: reveal host outside the complete theme tree.
             MochiThemeRevealHost(themeReveal, Modifier.fillMaxSize()) {
                 MochiIosTheme(
                     isDark = dark,
