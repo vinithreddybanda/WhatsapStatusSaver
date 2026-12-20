@@ -227,12 +227,12 @@ internal fun HandwrittenGreeting(
             },
     ) {
         val currentTime = clock.value
-        val scale = minOf(size.width / word.box.width, size.height / word.box.height)
-        val offsetX = (size.width - word.box.width * scale) / 2f - word.box.left * scale
-        val offsetY = (size.height - word.box.height * scale) / 2f - word.box.top * scale
+        val fitScale = minOf(size.width / word.box.width, size.height / word.box.height)
+        val offsetX = (size.width - word.box.width * fitScale) / 2f - word.box.left * fitScale
+        val offsetY = (size.height - word.box.height * fitScale) / 2f - word.box.top * fitScale
 
         translate(offsetX, offsetY) {
-            withTransform({ scale(scale, scale, Offset.Zero) }) {
+            withTransform({ scale(fitScale, fitScale, Offset.Zero) }) {
                 for (strokeIndex in word.strokes.indices) {
                     val length = word.written(strokeIndex, currentTime)
                     if (length <= 0f) break
