@@ -395,7 +395,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                     )
                     if (status.isVideo) {
                         MochiButton(
-                            onClick = { openStatusFile(context, status.file) { toast.show(it) } { toast.show(it) } },
+                            onClick = { openStatusFile(context, status.file) { toast.show(it) } },
                             style = MochiButtonStyle.Glass,
                         ) {
                             MochiLucideIcon("play", contentDescription = "Play video")
