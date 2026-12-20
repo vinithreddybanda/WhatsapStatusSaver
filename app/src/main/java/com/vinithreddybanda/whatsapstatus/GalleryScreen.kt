@@ -211,8 +211,26 @@ private fun GalleryPage(
                 }
             } else if (visible.isNotEmpty()) {
                 item(key = "bento-gallery") {
-                    val leftColumn = visible.filterIndexed { index, _ -> index % 2 == 0 }
-                    val rightColumn = visible.filterIndexed { index, _ -> index % 2 != 0 }
+                    val columns = remember(visible) {
+                        val left = mutableListOf<Status>()
+                        val right = mutableListOf<Status>()
+                        var leftHeight = 0f
+                        var rightHeight = 0f
+                        visible.forEach { item ->
+                            val ratio = (item.aspectRatio ?: 0.82f).coerceIn(0.62f, 1.42f)
+                            val estimatedHeight = 1f / ratio
+                            if (leftHeight <= rightHeight) {
+                                left += item
+                                leftHeight += estimatedHeight
+                            } else {
+                                right += item
+                                rightHeight += estimatedHeight
+                            }
+                        }
+                        left to right
+                    }
+                    val leftColumn = columns.first
+                    val rightColumn = columns.second
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
@@ -333,8 +351,6 @@ private fun GalleryPage(
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(bottom = 22.dp)
-                            .clip(MochiRoundedRectangle(28.dp))
-                            .background(Color(0x3318181C))
                             .padding(horizontal = 8.dp, vertical = 6.dp),
                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                         verticalAlignment = Alignment.CenterVertically,
