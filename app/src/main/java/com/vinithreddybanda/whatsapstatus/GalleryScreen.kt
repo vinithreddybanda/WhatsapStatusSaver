@@ -316,7 +316,7 @@ private fun GalleryPage(
         MochiLightbox(
             state = lightbox,
             backdrop = backdrop,
-            targetAspectRatio = (allMedia[lightbox.activeKey as? String]?.aspectRatio ?: (9f / 16f)).coerceIn(0.35f, 2.4f),
+            targetAspectRatio = (allMedia[lightbox.activeKey as? String ?: ""]?.aspectRatio ?: (9f / 16f)).coerceIn(0.35f, 2.4f),
         ) { key ->
             allMedia[key]?.let { status ->
                 val request = remember(status.path, status.timestamp) {
