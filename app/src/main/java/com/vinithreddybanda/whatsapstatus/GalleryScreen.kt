@@ -89,8 +89,6 @@ import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.ui.graphics.graphicsLayer
-import ui.feice.mochi.effect.content.mochiBlurAlpha
-import ui.feice.mochi.effect.content.mochiBlur
 import androidx.compose.ui.res.painterResource
 
 @Composable
@@ -695,9 +693,7 @@ private fun GalleryPage(
                                 scaleX = iconScale
                                 scaleY = iconScale
                                 alpha = if (iconStarted) 1f else 0f
-                                mochiBlurAlpha(if (iconStarted) 1f else 0f, if (iconStarted) 0.dp else 14.dp, continuous = true)
-                            }
-                            .mochiBlur(continuous = true) { if (iconStarted) 0.dp else 14.dp },
+                            },
                     )
                     Spacer(Modifier.height(20.dp))
                     Box(
@@ -714,8 +710,7 @@ private fun GalleryPage(
                                 alpha = inkProgress
                                 scaleX = 0.96f + 0.04f * inkProgress
                                 scaleY = 0.96f + 0.04f * inkProgress
-                                mochiBlurAlpha(inkProgress, 10.dp * (1f - inkProgress), continuous = true)
-                            }.mochiBlur(continuous = true) { 10.dp * (1f - inkProgress) },
+                            },
                         )
                     }
                 } else {
