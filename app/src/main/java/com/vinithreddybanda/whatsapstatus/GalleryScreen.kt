@@ -32,7 +32,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.alpha
 import androidx.compose.ui.draw.scale
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitLongPressOrCancellation
+import androidx.compose.foundation.gestures.waitForUpOrCancellation
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.layout.ContentScale
@@ -404,13 +405,15 @@ private fun GalleryPage(
                                 .fillMaxSize()
                                 .scale(if (magnified) 2f else 1f)
                                 .pointerInput(key) {
-                                    androidx.compose.foundation.gestures.detectTapGestures(
-                                        onPress = {
-                                            tryAwaitRelease()
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(requireUnconsumed = false)
+                                        val longPress = awaitLongPressOrCancellation(down)
+                                        if (longPress != null) {
+                                            magnified = true
+                                            waitForUpOrCancellation()
                                             magnified = false
-                                        },
-                                        onLongPress = { magnified = true },
-                                    )
+                                        }
+                                    }
                                 }
                                 .pointerInput(key, mediaKeys) {
                                     var totalX = 0f
@@ -655,9 +658,9 @@ private fun GalleryPage(
 
         if (isActive && showOnboarding && onboardingVisible) {
             val onboardingTitle = when (onboardingStep) {
-                0 -> "Your statuses.\\nBeautifully saved."
-                1 -> "Every moment.\\nOne clean gallery."
-                else -> "Private by design.\\nAlways on device."
+                0 -> "Your statuses.\nBeautifully saved."
+                1 -> "Every moment.\nOne clean gallery."
+                else -> "Private by design.\nAlways on device."
             }
             val onboardingDescription = when (onboardingStep) {
                 0 -> "A focused space for the photos and videos shared with you."
@@ -753,6 +756,26 @@ private fun GalleryPage(
             }
         }
     }
+}
+
+@Composable
+private fun AnimatedOnboardingTitle(title: String, step: Int) {
+    val displayTitle = title.replace("\\n", "\n")
+    var visibleCharacters by remember(step) { mutableIntStateOf(0) }
+    LaunchedEffect(displayTitle, step) {
+        visibleCharacters = 0
+        for (index in 1..displayTitle.length) {
+            visibleCharacters = index
+            delay(24)
+        }
+    }
+    androidx.compose.material3.Text(
+        text = displayTitle.take(visibleCharacters),
+        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
+        fontWeight = FontWeight.Bold,
+        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+        color = Color.White,
+    )
 }
 
 @Composable
