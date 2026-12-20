@@ -1,0 +1,57 @@
+name: Build Status Saver APK
+
+on:
+  push:
+    branches:
+      - zero-code-clean-start
+  pull_request:
+    branches:
+      - zero-code-clean-start
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Set up JDK 21
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "21"
+          cache: gradle
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+        with:
+          packages: platform-tools
+
+      - name: Install Android SDK packages
+        run: |
+          yes | sdkmanager --licenses
+          sdkmanager "platform-tools" "platforms;android-36" "build-tools;36.0.0"
+
+      - name: Build debug and F-Droid variants
+        run: |
+          chmod +x ./gradlew
+          ./gradlew --no-daemon clean assembleGithubDebug assembleFdroidRelease
+
+      - name: Upload GitHub debug APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-saver-debug-apk
+          path: app/build/outputs/apk/github/debug/*.apk
+          if-no-files-found: error
+
+      - name: Upload F-Droid release APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: status-saver-fdroid-apk
+          path: app/build/outputs/apk/fdroid/release/*.apk
+          if-no-files-found: error
