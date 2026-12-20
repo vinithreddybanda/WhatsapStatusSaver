@@ -115,8 +115,8 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
                     toast = toast,
                 )
             }
+            MochiToastHost(state = toast)
         }
-        MochiToastHost(state = toast)
     }
 }
 
