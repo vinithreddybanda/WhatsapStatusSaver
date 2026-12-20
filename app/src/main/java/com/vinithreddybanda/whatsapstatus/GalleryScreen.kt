@@ -407,10 +407,10 @@ private fun GalleryPage(
                                 .pointerInput(key) {
                                     awaitEachGesture {
                                         val down = awaitFirstDown(requireUnconsumed = false)
-                                        val longPress = awaitLongPressOrCancellation(down)
+                                        val longPress = awaitLongPressOrCancellation(down.id)
                                         if (longPress != null) {
                                             magnified = true
-                                            waitForUpOrCancellation()
+                                            waitForUpOrCancellation(down.id)
                                             magnified = false
                                         }
                                     }
