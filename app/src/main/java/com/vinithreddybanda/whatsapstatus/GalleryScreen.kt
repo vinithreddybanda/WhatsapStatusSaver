@@ -133,6 +133,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
     var showAccessSheet by remember { mutableStateOf(!hasPermission) }
     var selectedStatus by remember { mutableStateOf<Status?>(null) }
+    var showDeleteDialog by remember { mutableStateOf(false) }
 
     val filterTabs = remember { listOf(StatusTab.All, StatusTab.Images, StatusTab.Videos) }
     val lightbox = rememberMochiLightboxState()
@@ -352,6 +353,25 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
 
         MochiNotificationHost(state = indexingNotification)
 
+        MochiDialog(
+            visible = showDeleteDialog,
+            onDismissRequest = { showDeleteDialog = false },
+            title = "Delete saved status?",
+            message = "This removes the saved copy from Status Saver.",
+            icon = { MochiLucideIcon("trash-2", contentDescription = null) },
+            actions = persistentListOf(
+                MochiDialogAction("Cancel", MochiDialogActionRole.Cancel),
+                MochiDialogAction("Delete", MochiDialogActionRole.Destructive) {
+                    selectedStatus?.let { status ->
+                        viewModel.deleteStatus(status) { ok ->
+                            toast.show(if (ok) "Removed from saved" else "Couldn't delete this status")
+                            selectedStatus = null
+                        }
+                    }
+                },
+            ),
+        )
+
         MochiSheet(state = actionsSheet, onDismiss = { selectedStatus = null }) {
             selectedStatus?.let { status ->
                 MochiSheetHeader(
@@ -377,12 +397,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                                     title = "Delete saved status",
                                     leading = { MochiLucideIcon("trash-2") },
                                     destructive = true,
-                                    onClick = {
-                                        viewModel.deleteStatus(status) { ok ->
-                                            toast.show(if (ok) "Removed from saved" else "Couldn't delete this status")
-                                            selectedStatus = null
-                                        }
-                                    },
+                                    onClick = { showDeleteDialog = true },
                                 )
                             } else {
                                 MochiListRow(
