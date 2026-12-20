@@ -424,6 +424,29 @@ private fun GalleryPage(
                     }
                     Row(
                         Modifier
+                            .align(Alignment.TopCenter)
+                            .fillMaxWidth()
+                            .statusBarsPadding()
+                            .padding(horizontal = 12.dp, vertical = 4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Spacer(Modifier.size(44.dp))
+                        Box(Modifier.weight(1f), contentAlignment = Alignment.Center) {
+                            androidx.compose.material3.Text(
+                                status.file.nameWithoutExtension,
+                                color = Color.White,
+                                style = androidx.compose.material3.MaterialTheme.typography.titleSmall,
+                                fontWeight = FontWeight.SemiBold,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                        }
+                        MochiBarIconButton(onClick = { lightbox.dismiss() }) {
+                            MochiLucideIcon("x", size = 20.dp, contentDescription = "Close viewer")
+                        }
+                    }
+                    Row(
+                        Modifier
                             .align(Alignment.BottomCenter)
                             .navigationBarsPadding()
                             .padding(bottom = 22.dp)
