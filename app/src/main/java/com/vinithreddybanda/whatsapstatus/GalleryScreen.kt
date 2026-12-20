@@ -280,17 +280,6 @@ private fun GalleryPage(
             state = lightbox,
             backdrop = backdrop,
             targetAspectRatio = 3f / 4f,
-            caption = { key ->
-                allMedia[key]?.let { status ->
-                    androidx.compose.material3.Text(
-                        status.title,
-                        color = Color.White,
-                        fontWeight = FontWeight.Bold,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            },
         ) { key ->
             allMedia[key]?.let { status ->
                 val request = remember(status.path, status.timestamp) {
