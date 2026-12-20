@@ -11,85 +11,21 @@ import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
-import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.Image
-import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.PaddingValues
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
-import androidx.compose.foundation.layout.WindowInsets
-import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.aspectRatio
-import androidx.compose.foundation.layout.fillMaxSize
-import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.displayCutout
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.navigationBars
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.layout.windowInsetsPadding
-import androidx.compose.foundation.lazy.LazyRow
-import androidx.compose.foundation.lazy.items as lazyRowItems
-import androidx.compose.foundation.lazy.staggeredgrid.LazyVerticalStaggeredGrid
-import androidx.compose.foundation.lazy.staggeredgrid.StaggeredGridCells
-import androidx.compose.foundation.lazy.staggeredgrid.items as staggeredGridItems
-import androidx.compose.foundation.lazy.staggeredgrid.rememberLazyStaggeredGridState
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.automirrored.outlined.Send
-import androidx.compose.material.icons.outlined.BookmarkBorder
-import androidx.compose.material.icons.outlined.Close
-import androidx.compose.material.icons.outlined.DeleteOutline
-import androidx.compose.material.icons.outlined.FolderOpen
-import androidx.compose.material.icons.outlined.MoreHoriz
-import androidx.compose.material.icons.outlined.PlayArrow
-import androidx.compose.material.icons.outlined.Refresh
-import androidx.compose.material.icons.outlined.Share
-import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
-import androidx.compose.material3.FilterChipDefaults
-import androidx.compose.material3.Icon
-import androidx.compose.material3.IconButton
-import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.ModalBottomSheet
-import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Surface
-import androidx.compose.material3.Text
-import androidx.compose.material3.rememberModalBottomSheetState
-import androidx.compose.runtime.Composable
-import androidx.compose.runtime.DisposableEffect
-import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
-import androidx.compose.runtime.setValue
-import androidx.compose.runtime.snapshotFlow
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.items
+import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.blur
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -97,45 +33,45 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.viewmodel.compose.viewModel
-import androidx.compose.ui.window.DialogWindowProvider
-import androidx.core.view.WindowCompat
-import androidx.core.view.WindowInsetsCompat
-import androidx.core.view.WindowInsetsControllerCompat
 import coil.compose.rememberAsyncImagePainter
 import coil.decode.VideoFrameDecoder
 import coil.request.CachePolicy
 import coil.request.ImageRequest
 import com.vinithreddybanda.whatsapstatus.model.Status
-import kotlinx.coroutines.launch
+import kotlinx.collections.immutable.persistentListOf
+import ui.feice.mochi.basic.*
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import java.io.File
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 
-@OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
-    val scope = rememberCoroutineScope()
-
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
     var showAccessSheet by remember { mutableStateOf(!hasPermission) }
     var selectedStatus by remember { mutableStateOf<Status?>(null) }
 
-    val accessSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
-    val actionSheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
+    val tabs = remember { listOf(StatusTab.All, StatusTab.Images, StatusTab.Videos, StatusTab.Saved) }
+    val lightbox = rememberMochiLightboxState()
+    val backdrop = rememberMochiBackdrop()
+    val permissionSheet = rememberMochiSheetState()
+    val actionsSheet = rememberMochiSheetState()
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
-    ) {
-        hasPermission = checkStoragePermission(context)
-    }
+    ) { hasPermission = checkStoragePermission(context) }
     val legacyPermissionLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.RequestPermission()
-    ) { granted ->
-        hasPermission = granted
-    }
+    ) { granted -> hasPermission = granted }
 
     val requestAccess = {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
@@ -167,347 +103,219 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(hasPermission) {
+    LaunchedEffect(hasPermission, showAccessSheet) {
         if (hasPermission) {
             showAccessSheet = false
             viewModel.getStatuses()
+            permissionSheet.hide()
+        } else if (showAccessSheet) {
+            permissionSheet.show()
         }
     }
-
-    val tabs = remember { listOf(StatusTab.All, StatusTab.Images, StatusTab.Videos, StatusTab.Saved) }
-    val pagerState = rememberPagerState(initialPage = 0, pageCount = { tabs.size })
-    val blurRadius by animateDpAsState(
-        targetValue = if (selectedStatus != null) 12.dp else 0.dp,
-        label = "gallery-background-blur"
-    )
-
-    LaunchedEffect(viewModel.selectedTab) {
-        val index = tabs.indexOf(viewModel.selectedTab)
-        if (index >= 0 && pagerState.currentPage != index) {
-            pagerState.animateScrollToPage(index)
-        }
+    LaunchedEffect(selectedStatus) {
+        if (selectedStatus != null) actionsSheet.show() else actionsSheet.hide()
     }
 
-    LaunchedEffect(pagerState) {
-        snapshotFlow { pagerState.currentPage }.collect { page ->
-            viewModel.onTabSelected(tabs[page])
-        }
+    val visible = viewModel.getVisibleStatusesForTab(viewModel.selectedTab)
+    val rows = remember(visible) { visible.chunked(2).map { it[0] to it.getOrNull(1) } }
+    val allMedia = remember(viewModel.statusList, viewModel.savedStatusList) {
+        (viewModel.statusList + viewModel.savedStatusList).distinctBy { it.path }.associateBy { it.path }
     }
 
     Box(Modifier.fillMaxSize()) {
-        Scaffold(
-            modifier = Modifier.fillMaxSize().blur(blurRadius).windowInsetsPadding(WindowInsets.displayCutout),
-            containerColor = MaterialTheme.colorScheme.background,
-            contentWindowInsets = WindowInsets(0, 0, 0, 0),
-            topBar = {
-                Column(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .background(MaterialTheme.colorScheme.background)
-                        .padding(top = 14.dp, bottom = 8.dp)
+        MochiLazyLargeTitleScaffold(
+            title = "Status Saver",
+            subtitle = "Your recent stories",
+            onRefresh = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
+            actions = {
+                MochiBarIconButton(
+                    onClick = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
+                    enabled = hasPermission,
+                    navId = "status-saver.refresh",
+                    contentKey = "refresh",
                 ) {
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(horizontal = 20.dp),
-                        verticalAlignment = Alignment.CenterVertically
-                    ) {
-                        Column(Modifier.weight(1f)) {
-                            Text(
-                                text = "Status Saver",
-                                style = MaterialTheme.typography.headlineSmall,
-                                fontWeight = FontWeight.Bold,
-                                color = MaterialTheme.colorScheme.onBackground
-                            )
-                            Text(
-                                text = "Your recent stories",
-                                style = MaterialTheme.typography.bodySmall,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant
-                            )
-                        }
-                        IconButton(
-                            onClick = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
-                            enabled = hasPermission
-                        ) {
-                            Icon(
-                                imageVector = Icons.Outlined.Refresh,
-                                contentDescription = "Refresh statuses",
-                                tint = MaterialTheme.colorScheme.onSurface
-                            )
-                        }
-                    }
-
-                    LazyRow(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(top = 12.dp),
-                        contentPadding = PaddingValues(horizontal = 18.dp),
-                        horizontalArrangement = Arrangement.spacedBy(8.dp)
-                    ) {
-                        lazyRowItems(tabs) { tab ->
-                            val selected = pagerState.currentPage == tabs.indexOf(tab)
-                            FilterChip(
-                                selected = selected,
-                                onClick = {
-                                    scope.launch { pagerState.animateScrollToPage(tabs.indexOf(tab)) }
-                                },
-                                label = {
-                                    Text(
-                                        text = tab.title,
-                                        fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium
-                                    )
-                                },
-                                shape = RoundedCornerShape(50),
-                                colors = FilterChipDefaults.filterChipColors(
-                                    containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f),
-                                    selectedContainerColor = MaterialTheme.colorScheme.secondaryContainer,
-                                    labelColor = MaterialTheme.colorScheme.onSurfaceVariant,
-                                    selectedLabelColor = MaterialTheme.colorScheme.onSecondaryContainer
-                                ),
-                                border = FilterChipDefaults.filterChipBorder(
-                                    enabled = true,
-                                    selected = selected,
-                                    borderColor = Color.Transparent
-                                )
-                            )
-                        }
-                    }
+                    MochiLucideIcon("refresh-cw", contentDescription = "Refresh statuses")
                 }
-            }
-        ) { innerPadding ->
-            if (!hasPermission) {
-                AccessRequiredContent(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    onGrant = { requestAccess() }
-                )
-            } else {
-                HorizontalPager(
-                    state = pagerState,
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .padding(innerPadding),
-                    beyondViewportPageCount = 0,
-                    key = { tabs[it].title }
-                ) { page ->
-                    val tab = tabs[page]
-                    val statuses = viewModel.getVisibleStatusesForTab(tab)
-                    val gridState = rememberLazyStaggeredGridState()
-
-                    LaunchedEffect(gridState, tab, statuses.size, viewModel.isFetching) {
-                        snapshotFlow {
-                            gridState.layoutInfo.visibleItemsInfo.lastOrNull()?.index ?: 0
-                        }.collect { lastVisible ->
-                            if (statuses.isNotEmpty() && lastVisible >= statuses.size - 6) {
-                                viewModel.loadMore(tab)
-                            }
-                        }
-                    }
-
-                    when {
-                        statuses.isNotEmpty() -> {
-                            LazyVerticalStaggeredGrid(
-                                state = gridState,
-                                columns = StaggeredGridCells.Fixed(2),
-                                contentPadding = PaddingValues(
-                                    start = 14.dp,
-                                    end = 14.dp,
-                                    top = 8.dp,
-                                    bottom = WindowInsets.navigationBars.asPaddingValues()
-                                        .calculateBottomPadding() + 18.dp
-                                ),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                                verticalItemSpacing = 15.dp,
-                                modifier = Modifier.fillMaxSize()
-                            ) {
-                                staggeredGridItems(
-                                    items = statuses,
-                                    key = { it.path },
-                                    contentType = { "status-card" }
-                                ) { status ->
-                                    StatusCard(
-                                        status = status,
-                                        onOpen = { openStatusFile(context, status.file) },
-                                        onOptions = { selectedStatus = status }
-                                    )
-                                }
-                                if (viewModel.isFetching) {
-                                    item {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .padding(18.dp),
-                                            contentAlignment = Alignment.Center
-                                        ) {
-                                            CircularProgressIndicator(
-                                                modifier = Modifier.size(20.dp),
-                                                strokeWidth = 2.dp
-                                            )
-                                        }
-                                    }
-                                }
-                            }
-                        }
-                        (tab != StatusTab.Saved && viewModel.isFetching) || (tab == StatusTab.Saved && viewModel.isSavedFetching) -> {
-                            LoadingGallery()
-                        }
-                        else -> {
-                            EmptyGallery(
-                                title = if (tab == StatusTab.Saved) "Nothing saved yet" else "No statuses found",
-                                subtitle = if (tab == StatusTab.Saved) {
-                                    "Save a story and it will appear here."
-                                } else {
-                                    "New WhatsApp stories will appear here automatically."
-                                }
-                            )
-                        }
-                    }
-                }
-            }
-        }
-
-        if (showAccessSheet && !hasPermission) {
-            ModalBottomSheet(
-                onDismissRequest = { showAccessSheet = false },
-                sheetState = accessSheetState,
-                containerColor = MaterialTheme.colorScheme.surface,
-                scrimColor = Color.Black.copy(alpha = 0.32f),
-                contentWindowInsets = { WindowInsets(0, 0, 0, 0) }
-            ) {
-                HideModalStatusBar()
-                PermissionSheetContent(
-                    onContinue = {
-                        scope.launch {
-                            accessSheetState.hide()
-                            showAccessSheet = false
-                            requestAccess()
-                        }
-                    },
-                    onNotNow = {
-                        scope.launch {
-                            accessSheetState.hide()
-                            showAccessSheet = false
-                        }
-                    }
-                )
-            }
-        }
-
-        selectedStatus?.let { status ->
-            ModalBottomSheet(
-                onDismissRequest = { selectedStatus = null },
-                sheetState = actionSheetState,
-                shape = RoundedCornerShape(topStart = 30.dp, topEnd = 30.dp),
-                containerColor = MaterialTheme.colorScheme.surface,
-                scrimColor = Color.Black.copy(alpha = 0.26f),
-                contentWindowInsets = { WindowInsets(0, 0, 0, 0) },
-                dragHandle = {
-                    Box(
-                        Modifier
-                            .padding(top = 12.dp)
-                            .size(width = 38.dp, height = 4.dp)
-                            .clip(CircleShape)
-                            .background(MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.35f))
+            },
+            modifier = Modifier.fillMaxSize().mochiBackdropSource(backdrop),
+        ) {
+            item(key = "filters") {
+                if (hasPermission) {
+                    MochiSegmentedControl(
+                        selectedIndex = tabs.indexOf(viewModel.selectedTab).coerceAtLeast(0),
+                        onSelect = { viewModel.onTabSelected(tabs[it]) },
+                        items = persistentListOf("All", "Images", "Videos", "Saved"),
+                        modifier = Modifier.fillMaxWidth(),
                     )
+                } else {
+                    AccessRequiredContent(onGrant = requestAccess)
                 }
-            ) {
-                HideModalStatusBar()
-                StatusActionsSheet(
-                    status = status,
-                    isSaved = viewModel.selectedTab == StatusTab.Saved,
-                    onClose = {
-                        scope.launch {
-                            actionSheetState.hide()
-                            selectedStatus = null
-                        }
-                    },
-                    onSave = {
-                        viewModel.saveStatus(status) { success ->
-                            Toast.makeText(
-                                context,
-                                if (success) "Saved to StatusSaver" else "Couldn't save this status",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            scope.launch {
-                                actionSheetState.hide()
-                                selectedStatus = null
+            }
+
+            if (hasPermission) {
+                when {
+                    visible.isNotEmpty() -> {
+                        items(rows, key = { it.first.path }, contentType = { "status-row" }) { pair ->
+                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                                StatusCard(pair.first, lightbox, Modifier.weight(1f)) { selectedStatus = pair.first }
+                                if (pair.second != null) {
+                                    StatusCard(pair.second!!, lightbox, Modifier.weight(1f)) { selectedStatus = pair.second }
+                                } else Spacer(Modifier.weight(1f))
                             }
                         }
-                    },
-                    onDelete = {
-                        viewModel.deleteStatus(status) { success ->
-                            Toast.makeText(
-                                context,
-                                if (success) "Removed from saved" else "Couldn't delete this status",
-                                Toast.LENGTH_SHORT
-                            ).show()
-                            scope.launch {
-                                actionSheetState.hide()
-                                selectedStatus = null
+                        if (viewModel.isFetching && viewModel.selectedTab != StatusTab.Saved) {
+                            item(key = "loading-more") {
+                                MochiListSection { MochiListRow(title = "Loading more statuses", loading = true) }
                             }
-                        }
-                    },
-                    onShare = {
-                        scope.launch {
-                            actionSheetState.hide()
-                            selectedStatus = null
-                            shareStatusFile(context, status.file, share = true)
-                        }
-                    },
-                    onRepost = {
-                        scope.launch {
-                            actionSheetState.hide()
-                            selectedStatus = null
-                            shareStatusFile(context, status.file, share = false)
                         }
                     }
+                    (viewModel.isFetching && viewModel.selectedTab != StatusTab.Saved) ||
+                        (viewModel.isSavedFetching && viewModel.selectedTab == StatusTab.Saved) -> {
+                        item(key = "loading") {
+                            MochiListSection {
+                                MochiListRow(title = "Finding recent statuses", subtitle = "Your gallery will appear here.", loading = true)
+                            }
+                        }
+                    }
+                    else -> item(key = "empty") {
+                        EmptyGallery(
+                            if (viewModel.selectedTab == StatusTab.Saved) "Nothing saved yet" else "No statuses found",
+                            if (viewModel.selectedTab == StatusTab.Saved) "Save a story and it will appear here."
+                            else "New WhatsApp stories will appear here automatically.",
+                        )
+                    }
+                }
+            }
+        }
+
+        MochiLightbox(
+            state = lightbox,
+            backdrop = backdrop,
+            targetAspectRatio = 3f / 4f,
+            caption = { key ->
+                allMedia[key]?.let {
+                    androidx.compose.material3.Text(it.title, color = Color.White, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                }
+            },
+        ) { key ->
+            allMedia[key]?.let { status ->
+                val request = remember(status.path, status.timestamp) {
+                    ImageRequest.Builder(context)
+                        .data(status.file)
+                        .size(1600)
+                        .memoryCacheKey("${status.path}:${status.timestamp}")
+                        .crossfade(false)
+                        .apply { if (status.isVideo) decoderFactory(VideoFrameDecoder.Factory()) }
+                        .build()
+                }
+                Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                    Image(rememberAsyncImagePainter(request), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    if (status.isVideo) {
+                        MochiButton(onClick = { openStatusFile(context, status.file) }) {
+                            MochiLucideIcon("play", contentDescription = "Play video")
+                            androidx.compose.material3.Text("Play video")
+                        }
+                    }
+                }
+            }
+        }
+
+        MochiSheet(state = permissionSheet, onDismiss = { showAccessSheet = false }) {
+            MochiSheetHeader(
+                title = "Allow gallery access",
+                navigationIcon = {
+                    MochiBarIconButton(onClick = { showAccessSheet = false; permissionSheet.hide() }) {
+                        MochiLucideIcon("x", contentDescription = "Close")
+                    }
+                },
+            )
+            MochiSheetContent {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(16.dp),
+                ) {
+                    MochiLucideIcon("folder-open", size = 36.dp, contentDescription = null)
+                    androidx.compose.material3.Text(
+                        "Status Saver needs access to the WhatsApp status folder to display, save and share media already on your device.",
+                    )
+                    MochiButton(onClick = { showAccessSheet = false; permissionSheet.hide(); requestAccess() }) {
+                        androidx.compose.material3.Text("Continue")
+                    }
+                }
+            }
+        }
+
+        MochiSheet(state = actionsSheet, onDismiss = { selectedStatus = null }) {
+            selectedStatus?.let { status ->
+                MochiSheetHeader(
+                    title = "Status actions",
+                    navigationIcon = {
+                        MochiBarIconButton(onClick = { selectedStatus = null; actionsSheet.hide() }) {
+                            MochiLucideIcon("x", contentDescription = "Close")
+                        }
+                    },
                 )
+                MochiSheetContent {
+                    Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
+                        MochiListSection {
+                            MochiListRow(
+                                title = status.title,
+                                subtitle = formatStatusTime(status.timestamp),
+                                leading = { MochiLucideIcon(if (status.isVideo) "video" else "image") },
+                            )
+                        }
+                        MochiListSection(header = "Actions") {
+                            if (viewModel.selectedTab == StatusTab.Saved) {
+                                MochiListRow(
+                                    title = "Delete saved status",
+                                    leading = { MochiLucideIcon("trash-2") },
+                                    destructive = true,
+                                    onClick = {
+                                        viewModel.deleteStatus(status) { ok ->
+                                            Toast.makeText(context, if (ok) "Removed from saved" else "Couldn't delete this status", Toast.LENGTH_SHORT).show()
+                                            selectedStatus = null
+                                        }
+                                    },
+                                )
+                            } else {
+                                MochiListRow(
+                                    title = "Save to StatusSaver",
+                                    leading = { MochiLucideIcon("download") },
+                                    onClick = {
+                                        viewModel.saveStatus(status) { ok ->
+                                            Toast.makeText(context, if (ok) "Saved to StatusSaver" else "Couldn't save this status", Toast.LENGTH_SHORT).show()
+                                            selectedStatus = null
+                                        }
+                                    },
+                                )
+                            }
+                            MochiListRow(title = "Share", leading = { MochiLucideIcon("share-2") }, onClick = {
+                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, true)
+                            })
+                            MochiListRow(title = "Send to WhatsApp", leading = { MochiLucideIcon("message-circle") }, onClick = {
+                                actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, false)
+                            })
+                            MochiListRow(title = "Open with another app", leading = { MochiLucideIcon("external-link") }, onClick = {
+                                actionsSheet.hide(); selectedStatus = null; openStatusFile(context, status.file)
+                            })
+                        }
+                    }
+                }
             }
         }
-    }
-}
-
-
-@Composable
-private fun HideModalStatusBar() {
-    val view = LocalView.current
-    val dialogWindow = remember(view) {
-        var parent = view.parent
-        var foundWindow: android.view.Window? = null
-        while (parent != null) {
-            if (parent is DialogWindowProvider) {
-                foundWindow = parent.window
-                break
-            }
-            parent = parent.parent
-        }
-        foundWindow
-    }
-
-    DisposableEffect(dialogWindow) {
-        dialogWindow?.let { window ->
-            window.decorView.post {
-                val controller = WindowCompat.getInsetsController(window, window.decorView)
-                controller.hide(WindowInsetsCompat.Type.statusBars())
-                controller.systemBarsBehavior =
-                    WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-            }
-        }
-        onDispose { }
     }
 }
 
 @Composable
 private fun StatusCard(
     status: Status,
-    onOpen: () -> Unit,
-    onOptions: () -> Unit
+    lightbox: MochiLightboxState,
+    modifier: Modifier = Modifier,
+    onOptions: () -> Unit,
 ) {
     val context = LocalContext.current
-    val cacheKey = remember(status.path, status.timestamp) {
-        "${status.path}:${status.timestamp}"
-    }
+    val cacheKey = remember(status.path, status.timestamp) { "${status.path}:${status.timestamp}" }
     val request = remember(cacheKey, status.isVideo) {
         ImageRequest.Builder(context)
             .data(status.file)
@@ -517,366 +325,80 @@ private fun StatusCard(
             .memoryCachePolicy(CachePolicy.ENABLED)
             .diskCachePolicy(CachePolicy.ENABLED)
             .crossfade(false)
-            .apply {
-                if (status.isVideo) decoderFactory(VideoFrameDecoder.Factory())
-            }
+            .apply { if (status.isVideo) decoderFactory(VideoFrameDecoder.Factory()) }
             .build()
     }
-    val painter = rememberAsyncImagePainter(model = request)
+    val painter = rememberAsyncImagePainter(request)
     val intrinsic = painter.intrinsicSize
-    val naturalRatio = if (
-        intrinsic.width.isFinite() && intrinsic.height.isFinite() &&
-        intrinsic.width > 0f && intrinsic.height > 0f
-    ) {
+    val ratio = if (intrinsic.width.isFinite() && intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f) {
         intrinsic.width / intrinsic.height
-    } else {
-        null
-    }
-    val ratio = naturalRatio ?: status.aspectRatio ?: if (status.isVideo) 0.5625f else 0.86f
+    } else status.aspectRatio ?: if (status.isVideo) 0.5625f else 0.86f
 
-    Column(Modifier.fillMaxWidth()) {
-        Card(
-            modifier = Modifier
+    Column(modifier) {
+        Box(
+            Modifier
                 .fillMaxWidth()
-                .clickable(onClick = onOpen),
-            shape = RoundedCornerShape(18.dp),
-            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
-            elevation = CardDefaults.cardElevation(defaultElevation = 0.dp)
+                .aspectRatio(ratio)
+                .mochiLightboxSource(lightbox, key = status.path, cornerRadius = 18.dp)
+                .clip(MochiRoundedRectangle(18.dp))
+                .clickable(interactionSource = remember { MutableInteractionSource() }, indication = null) {
+                    lightbox.open(status.path)
+                },
         ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(ratio)
-                    .background(MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Image(
-                    painter = painter,
-                    contentDescription = if (status.isVideo) "Video status" else "Image status",
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-                if (status.isVideo) {
-                    Box(
-                        modifier = Modifier
-                            .align(Alignment.Center)
-                            .size(38.dp)
-                            .clip(CircleShape)
-                            .background(Color.Black.copy(alpha = 0.38f)),
-                        contentAlignment = Alignment.Center
-                    ) {
-                        Icon(
-                            imageVector = Icons.Outlined.PlayArrow,
-                            contentDescription = "Play video",
-                            tint = Color.White,
-                            modifier = Modifier.size(25.dp)
-                        )
-                    }
+            Image(painter, if (status.isVideo) "Video status" else "Image status", ContentScale.Crop, Modifier.fillMaxSize())
+            if (status.isVideo) {
+                Box(Modifier.align(Alignment.Center).size(42.dp), contentAlignment = Alignment.Center) {
+                    MochiLucideIcon("play", size = 25.dp, contentDescription = "Play video", tint = Color.White)
                 }
             }
-        }
-
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(start = 4.dp, top = 5.dp, end = 1.dp),
-            verticalAlignment = Alignment.CenterVertically
-        ) {
-            Text(
-                text = formatStatusTime(status.timestamp),
-                modifier = Modifier.weight(1f),
-                style = MaterialTheme.typography.labelSmall,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 1
-            )
-            IconButton(
-                onClick = onOptions,
-                modifier = Modifier.size(34.dp)
-            ) {
-                Icon(
-                    imageVector = Icons.Outlined.MoreHoriz,
-                    contentDescription = "Status options",
-                    tint = MaterialTheme.colorScheme.onSurface,
-                    modifier = Modifier.size(20.dp)
-                )
+            MochiIconButton(onClick = onOptions, modifier = Modifier.align(Alignment.TopEnd).padding(6.dp)) {
+                MochiLucideIcon("more-horizontal", contentDescription = "Status options")
             }
         }
-    }
-}
-
-@Composable
-private fun LoadingGallery() {
-    val ratios = listOf(0.72f, 1.12f, 0.9f, 1.28f, 0.82f, 1.04f)
-    LazyVerticalStaggeredGrid(
-        columns = StaggeredGridCells.Fixed(2),
-        contentPadding = PaddingValues(
-            start = 14.dp,
-            end = 14.dp,
-            top = 8.dp,
-            bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 18.dp
-        ),
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-        verticalItemSpacing = 15.dp
-    ) {
-        items(6) { index ->
-            Box(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .aspectRatio(ratios[index])
-                    .clip(RoundedCornerShape(18.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.78f))
-            )
-        }
+        androidx.compose.material3.Text(
+            formatStatusTime(status.timestamp),
+            modifier = Modifier.padding(start = 3.dp, top = 7.dp, bottom = 3.dp),
+            style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
 @Composable
 private fun EmptyGallery(title: String, subtitle: String) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(horizontal = 36.dp),
+        Modifier.fillMaxWidth().padding(vertical = 56.dp, horizontal = 18.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
+        verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        Icon(
-            imageVector = Icons.Outlined.FolderOpen,
-            contentDescription = null,
-            tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
-            modifier = Modifier.size(42.dp)
-        )
-        Spacer(Modifier.height(14.dp))
-        Text(title, fontWeight = FontWeight.SemiBold, color = MaterialTheme.colorScheme.onSurface)
-        Spacer(Modifier.height(5.dp))
-        Text(
-            subtitle,
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
+        MochiLucideIcon("folder-open", size = 34.dp, contentDescription = null)
+        androidx.compose.material3.Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+        androidx.compose.material3.Text(subtitle, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
     }
 }
 
 @Composable
-private fun AccessRequiredContent(modifier: Modifier = Modifier, onGrant: () -> Unit) {
-    Column(
-        modifier = modifier.padding(horizontal = 32.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.Center
-    ) {
-        Icon(
-            imageVector = Icons.Outlined.FolderOpen,
-            contentDescription = null,
-            modifier = Modifier.size(42.dp),
-            tint = MaterialTheme.colorScheme.onSurfaceVariant
+private fun AccessRequiredContent(onGrant: () -> Unit) {
+    MochiListSection(header = "Permission required") {
+        MochiListRow(
+            title = "Access your WhatsApp statuses",
+            subtitle = "Allow file access to load the media stored on your device.",
+            leading = { MochiLucideIcon("folder-open") },
         )
-        Spacer(Modifier.height(14.dp))
-        Text("Your gallery is waiting", fontWeight = FontWeight.SemiBold)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            "Allow access to the WhatsApp status folder to see stories here.",
-            style = MaterialTheme.typography.bodySmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(18.dp))
-        Button(onClick = onGrant, shape = RoundedCornerShape(16.dp)) {
-            Text("Allow access")
-        }
+        MochiListRow(title = "Continue", leading = { MochiLucideIcon("arrow-right") }, onClick = onGrant)
     }
 }
 
-@Composable
-private fun PermissionSheetContent(onContinue: () -> Unit, onNotNow: () -> Unit) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp)
-            .padding(top = 8.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 24.dp),
-        horizontalAlignment = Alignment.Start
-    ) {
-        Box(
-            modifier = Modifier
-                .size(52.dp)
-                .clip(RoundedCornerShape(17.dp))
-                .background(MaterialTheme.colorScheme.secondaryContainer),
-            contentAlignment = Alignment.Center
-        ) {
-            Icon(
-                imageVector = Icons.Outlined.FolderOpen,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSecondaryContainer,
-                modifier = Modifier.size(26.dp)
-            )
-        }
-        Spacer(Modifier.height(18.dp))
-        Text(
-            "One small permission",
-            style = MaterialTheme.typography.headlineSmall,
-            fontWeight = FontWeight.Bold
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            "Status Saver needs access to the WhatsApp status folder so it can display, save and share the media already on your device. Your files stay on your phone.",
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant
-        )
-        Spacer(Modifier.height(22.dp))
-        Button(
-            onClick = onContinue,
-            modifier = Modifier.fillMaxWidth(),
-            shape = RoundedCornerShape(16.dp),
-            contentPadding = PaddingValues(vertical = 15.dp)
-        ) {
-            Text("Continue")
-        }
-        Text(
-            text = "Not now",
-            modifier = Modifier
-                .fillMaxWidth()
-                .clickable(onClick = onNotNow)
-                .padding(vertical = 15.dp),
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center
-        )
-    }
-}
-
-@Composable
-private fun StatusActionsSheet(
-    status: Status,
-    isSaved: Boolean,
-    onClose: () -> Unit,
-    onSave: () -> Unit,
-    onDelete: () -> Unit,
-    onShare: () -> Unit,
-    onRepost: () -> Unit
-) {
-    val context = LocalContext.current
-    val request = remember(status.path, status.timestamp) {
-        ImageRequest.Builder(context)
-            .data(status.file)
-            .size(220)
-            .memoryCacheKey("${status.path}:${status.timestamp}")
-            .crossfade(false)
-            .apply { if (status.isVideo) decoderFactory(VideoFrameDecoder.Factory()) }
-            .build()
-    }
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 22.dp)
-            .padding(top = 12.dp, bottom = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding() + 22.dp)
-    ) {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Card(
-                modifier = Modifier.size(66.dp),
-                shape = RoundedCornerShape(16.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant)
-            ) {
-                Image(
-                    painter = rememberAsyncImagePainter(request),
-                    contentDescription = null,
-                    contentScale = ContentScale.Crop,
-                    modifier = Modifier.fillMaxSize()
-                )
-            }
-            Spacer(Modifier.width(14.dp))
-            Column(Modifier.weight(1f)) {
-                Text(
-                    text = status.title,
-                    fontWeight = FontWeight.SemiBold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis
-                )
-                Spacer(Modifier.height(3.dp))
-                Text(
-                    text = formatStatusTime(status.timestamp),
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant
-                )
-            }
-            IconButton(onClick = onClose) {
-                Icon(Icons.Outlined.Close, contentDescription = "Close")
-            }
-        }
-
-        Spacer(Modifier.height(22.dp))
-        Text(
-            "ACTIONS",
-            style = MaterialTheme.typography.labelSmall,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            fontWeight = FontWeight.SemiBold,
-            letterSpacing = 1.1.sp
-        )
-        Spacer(Modifier.height(12.dp))
-        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            ActionTile(
-                icon = if (isSaved) Icons.Outlined.DeleteOutline else Icons.Outlined.BookmarkBorder,
-                label = if (isSaved) "Delete" else "Save",
-                modifier = Modifier.weight(1f),
-                onClick = if (isSaved) onDelete else onSave
-            )
-            ActionTile(
-                icon = Icons.Outlined.Share,
-                label = "Share",
-                modifier = Modifier.weight(1f),
-                onClick = onShare
-            )
-            ActionTile(
-                icon = Icons.AutoMirrored.Outlined.Send,
-                label = "WhatsApp",
-                modifier = Modifier.weight(1f),
-                onClick = onRepost
-            )
-        }
-    }
-}
-
-@Composable
-private fun ActionTile(
-    icon: ImageVector,
-    label: String,
-    modifier: Modifier = Modifier,
-    onClick: () -> Unit
-) {
-    Surface(
-        modifier = modifier
-            .height(94.dp)
-            .clickable(onClick = onClick),
-        shape = RoundedCornerShape(20.dp),
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.72f)
-    ) {
-        Column(
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.onSurface,
-                modifier = Modifier.size(23.dp)
-            )
-            Spacer(Modifier.height(9.dp))
-            Text(label, style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Medium)
-        }
-    }
-}
-
-private fun checkStoragePermission(context: Context): Boolean {
-    return if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
-        Environment.isExternalStorageManager()
-    } else {
-        ContextCompat.checkSelfPermission(
-            context,
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        ) == PackageManager.PERMISSION_GRANTED
-    }
-}
+private fun checkStoragePermission(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+    else ContextCompat.checkSelfPermission(context, Manifest.permission.READ_EXTERNAL_STORAGE) == PackageManager.PERMISSION_GRANTED
 
 private fun openStatusFile(context: Context, file: File) {
     try {
         val uri = FileProvider.getUriForFile(context, "${context.packageName}.provider", file)
-        val mimeType = mediaMimeType(file)
         val intent = Intent(Intent.ACTION_VIEW).apply {
-            setDataAndType(uri, mimeType)
+            setDataAndType(uri, mediaMimeType(file))
             clipData = ClipData.newUri(context.contentResolver, file.name, uri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
         }
@@ -896,27 +418,19 @@ private fun shareStatusFile(context: Context, file: File, share: Boolean) {
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (!share) setPackage("com.whatsapp")
         }
-        if (share) {
-            context.startActivity(Intent.createChooser(intent, "Share status"))
-        } else {
-            context.startActivity(intent)
-        }
+        context.startActivity(if (share) Intent.createChooser(intent, "Share status") else intent)
     } catch (_: Exception) {
-        val message = if (share) "No app available to share this media" else "WhatsApp is not installed"
-        Toast.makeText(context, message, Toast.LENGTH_SHORT).show()
+        Toast.makeText(context, if (share) "No app available to share this media" else "WhatsApp is not installed", Toast.LENGTH_SHORT).show()
     }
 }
 
-private fun mediaMimeType(file: File): String {
-    return when (file.extension.lowercase(Locale.ROOT)) {
-        "mp4", "m4v", "3gp", "webm" -> "video/*"
-        "gif" -> "image/gif"
-        "png" -> "image/png"
-        "webp" -> "image/webp"
-        else -> "image/jpeg"
-    }
+private fun mediaMimeType(file: File): String = when (file.extension.lowercase(Locale.ROOT)) {
+    "mp4", "m4v", "3gp", "webm" -> "video/*"
+    "gif" -> "image/gif"
+    "png" -> "image/png"
+    "webp" -> "image/webp"
+    else -> "image/jpeg"
 }
 
-private fun formatStatusTime(timestamp: Long): String {
-    return SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(timestamp))
-}
+private fun formatStatusTime(timestamp: Long): String =
+    SimpleDateFormat("dd MMM · hh:mm a", Locale.getDefault()).format(Date(timestamp))
