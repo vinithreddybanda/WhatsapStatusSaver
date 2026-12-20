@@ -19,6 +19,8 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.*
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.spring
 import androidx.compose.foundation.lazy.items
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
@@ -70,6 +72,8 @@ import java.util.Locale
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.saveable.rememberSaveable
+import kotlinx.coroutines.delay
+import ui.feice.mochi.effect.content.MochiBlurText
 
 @Composable
 fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
@@ -83,9 +87,16 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
     val tabState = rememberMochiTabScaffoldState()
     val nav = rememberMochiNavigator("home")
     val toast = rememberMochiToastState()
+    val context = LocalContext.current
+    val onboardingPrefs = remember(context) {
+        context.getSharedPreferences("status_saver_onboarding", Context.MODE_PRIVATE)
+    }
+    var showOnboarding by rememberSaveable {
+        mutableStateOf(!onboardingPrefs.getBoolean("completed", false))
+    }
 
-    Box(Modifier.fillMaxSize()) {
-        MochiNavHost(nav, modifier = Modifier.fillMaxSize()) { route ->
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { route ->
             if (route == "about") {
                 MochiLazyLargeTitleScaffold(
                     title = "About",
@@ -124,6 +135,69 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
             }
         }
         MochiToastHost(state = toast)
+        if (showOnboarding) {
+            StatusSaverOnboarding(
+                onContinue = {
+                    onboardingPrefs.edit().putBoolean("completed", true).apply()
+                    showOnboarding = false
+                },
+            )
+        }
+    }
+}
+
+@Composable
+private fun StatusSaverOnboarding(onContinue: () -> Unit) {
+    val reveal = remember { Animatable(0f) }
+    LaunchedEffect(Unit) {
+        delay(180)
+        reveal.animateTo(1f, spring(dampingRatio = 0.72f, stiffness = 210f))
+    }
+    Box(
+        Modifier
+            .fillMaxSize()
+            .background(Color.Black),
+        contentAlignment = Alignment.Center,
+    ) {
+        Column(
+            Modifier.fillMaxWidth().padding(horizontal = 32.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.spacedBy(14.dp),
+        ) {
+            Box(
+                Modifier.size(76.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochiLucideIcon(
+                    "images",
+                    size = 42.dp,
+                    tint = Color(0xFF25D366),
+                    contentDescription = null,
+                )
+            }
+            MochiBlurText(
+                if (reveal.value > 0.92f) "Status Saver" else "",
+                style = androidx.compose.material3.MaterialTheme.typography.displaySmall.copy(
+                    fontWeight = FontWeight.SemiBold,
+                ),
+                color = Color.White,
+            )
+            androidx.compose.material3.Text(
+                "Your stories. Kept beautifully.",
+                style = androidx.compose.material3.MaterialTheme.typography.bodyLarge,
+                color = Color(0xFF9A9A9F),
+            )
+            Spacer(Modifier.height(22.dp))
+            MochiButton(
+                onClick = onContinue,
+                style = MochiButtonStyle.ProminentGlass,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = 54.dp,
+            ) {
+                androidx.compose.material3.Text("Continue")
+                MochiLucideIcon("arrow-right", contentDescription = null)
+            }
+        }
     }
 }
 
@@ -257,7 +331,11 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                 when {
                     visible.isNotEmpty() -> {
                         items(rows, key = { it.first.path }, contentType = { "status-row" }) { pair ->
-                            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                            Row(
+                                Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 6.dp),
+                                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                                verticalAlignment = Alignment.Top,
+                            ) {
                                 StatusCard(pair.first, lightbox, Modifier.weight(1f)) { selectedStatus = pair.first }
                                 if (pair.second != null) {
                                     StatusCard(pair.second!!, lightbox, Modifier.weight(1f)) { selectedStatus = pair.second }
@@ -584,16 +662,11 @@ private fun StatusCard(
             .build()
     }
     val painter = rememberAsyncImagePainter(request)
-    val intrinsic = painter.intrinsicSize
-    val ratio = if (intrinsic.width.isFinite() && intrinsic.height.isFinite() && intrinsic.width > 0f && intrinsic.height > 0f) {
-        intrinsic.width / intrinsic.height
-    } else status.aspectRatio ?: if (status.isVideo) 0.5625f else 0.86f
-
     Column(modifier) {
         Box(
             Modifier
                 .fillMaxWidth()
-                .aspectRatio(ratio)
+                .aspectRatio(0.78f)
                 .mochiLightboxSource(lightbox, key = status.path, cornerRadius = 18.dp)
                 .clip(MochiRoundedRectangle(18.dp))
                 .combinedClickable(
