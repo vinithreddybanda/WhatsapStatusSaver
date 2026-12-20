@@ -209,7 +209,12 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
                         .build()
                 }
                 Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                    Image(rememberAsyncImagePainter(request), null, contentScale = ContentScale.Fit, modifier = Modifier.fillMaxSize())
+                    Image(
+                        painter = rememberAsyncImagePainter(request),
+                        contentDescription = null,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier.fillMaxSize(),
+                    )
                     if (status.isVideo) {
                         MochiButton(onClick = { openStatusFile(context, status.file) }) {
                             MochiLucideIcon("play", contentDescription = "Play video")
