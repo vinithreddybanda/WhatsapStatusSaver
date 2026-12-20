@@ -2,8 +2,12 @@ package com.vinithreddybanda.whatsapstatus
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontWeight
@@ -20,6 +24,8 @@ import ui.feice.mochi.theme.mochiGlassMaterials
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 
 class MainActivity : AppCompatActivity() {
+    private val preferences by lazy { getSharedPreferences("app_preferences", MODE_PRIVATE) }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         installSplashScreen()
         mochiEnableEdgeToEdge()
@@ -28,10 +34,16 @@ class MainActivity : AppCompatActivity() {
         // Keep legacy devices on Mochi's adaptive frosted fallback instead of full refraction.
         MochiGraphics.legacyFullLiquidGlass = false
 
+        var themeMode by mutableStateOf(preferences.getString("theme_mode", "System") ?: "System")
         setContent {
+            val dark = when (themeMode) {
+                "Light" -> false
+                "Dark" -> true
+                else -> isSystemInDarkTheme()
+            }
             val frosted = MochiGlass(style = MochiGlassStyle.Frosted)
             MochiIosTheme(
-                isDark = true,
+                isDark = dark,
                 pureBlackDark = true,
                 glass = true,
                 blur = true,
@@ -42,16 +54,22 @@ class MainActivity : AppCompatActivity() {
                 ),
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
-                    LocalContentColor provides Color(0xFFF5F5F7),
+                    LocalContentColor provides if (dark) Color(0xFFF5F5F7) else Color(0xFF17171A),
                     LocalMochiSymbolWeight provides FontWeight.Bold,
                 ) {
                     ProvideTextStyle(
                         TextStyle(
-                            color = Color(0xFFF5F5F7),
-                            fontWeight = FontWeight.Bold,
+                            color = if (dark) Color(0xFFF5F5F7) else Color(0xFF17171A),
+                            fontWeight = FontWeight.SemiBold,
                         ),
                     ) {
-                        GalleryScreen()
+                        GalleryScreen(
+                            themeMode = themeMode,
+                            onThemeModeChange = { mode ->
+                                themeMode = mode
+                                preferences.edit().putString("theme_mode", mode).apply()
+                            },
+                        )
                     }
                 }
             }
