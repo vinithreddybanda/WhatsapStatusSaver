@@ -1,28 +1,38 @@
 # Status Saver
 
-A minimal Android onboarding experience built with Jetpack Compose and Mochi Compose 0.6.6.
+A native Android Status Saver application. The current branch is a clean app foundation whose first screen is the single Mochi-based Welcome page.
 
-## UI
+## Welcome screen
 
-- One onboarding screen.
-- Mochi iOS Liquid Glass / frosted glass appearance.
-- Mochi welcome icon spring and glass-to-solid animation, adapted as a download mark.
-- Alternating, continuously drawn `Hello` and `నమస్కారం` greetings.
-- Poppins Bold for English and the bundled NTR Telugu handwriting typeface for Telugu.
-- No additional onboarding pages, subtitles, or permission prompts.
+- One page only: animated download mark, alternating `Hello` / `నమస్కారం`, app title and Start.
+- The Welcome page geometry, spring entrance, glass/blur shader pipeline, press response, haptics, reveal timing and English `Hello` stroke paths are derived directly from Mochi Compose v0.6.6 source.
+- The Dango artwork is replaced with an app-specific download mark. Telugu uses the bundled NTR font with a progressive reveal; it is an app adaptation, not an upstream Mochi Telugu stroke asset.
+- Poppins is applied to the Mochi type scale. NTR is used for Telugu.
+
+## Vendored Mochi source
+
+Mochi Compose is vendored as local source modules. There is no Mochi Git submodule and the app does not depend on published `io.github.feice11:mochi-*` artifacts.
+
+Pinned upstream:
+- Repository: https://github.com/feice11/mochi-compose
+- Tag: `v0.6.6`
+- Commit: `741812395fe377a5ab75c40a96a1cad1bacd96f3`
+
+Included source:
+- `mochi-compose/src/commonMain` and `mochi-compose/src/androidMain` (including the Android baseline profile)
+- `mochi-ios/src/commonMain`
+- `mochi-lint/src/main`
+- Original Welcome ink/shader helpers under `app/src/main/java/ui/feice/mochi/demo`
+
+Mochi source is Apache-2.0 licensed. See [MOCHI-LICENSE.txt](MOCHI-LICENSE.txt) and [MOCHI_THIRD_PARTY_NOTICES.md](MOCHI_THIRD_PARTY_NOTICES.md). App-specific modifications are identified in their source headers.
 
 ## Build
 
+Requires JDK 21 and Android SDK platform 36.
+
 ```bash
 ./gradlew assembleGithubDebug
-./gradlew assembleGithubRelease
+./gradlew assembleFdroidRelease
 ```
 
-GitHub releases are signed with a temporary CI-generated keystore. The private key is deleted after publishing; APKs from later runs will have a different signing identity and cannot update an earlier installation. Configure a persistent private signing key outside the repository before distributing upgradeable production releases.
-
-## Font attribution
-
-- Poppins — The Poppins Project Authors. SIL Open Font License 1.1.
-- NTR — Purushoth Kumar Guttula / Silicon Andhra. SIL Open Font License 1.1.
-
-The corresponding font licenses are bundled under `app/src/main/assets/fonts/`.
+The F-Droid variant uses the debug signing key. GitHub release signing is configured through the repository workflow.

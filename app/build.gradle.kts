@@ -91,6 +91,7 @@ android {
 
     buildFeatures {
         compose = true
+        resValues = true
     }
 
     dependenciesInfo {
@@ -100,26 +101,10 @@ android {
 }
 
 dependencies {
-    implementation(libs.androidx.core.ktx)
+    implementation(project(":mochi-compose"))
+    implementation(project(":mochi-ios"))
+
     implementation(libs.androidx.activity.compose)
-
     implementation(platform(libs.androidx.compose.bom))
-    implementation(libs.androidx.compose.ui)
-    implementation(libs.androidx.compose.ui.graphics)
-    implementation(libs.androidx.compose.ui.tooling.preview)
-    implementation(libs.androidx.compose.material3)
-
-    implementation("io.github.feice11:mochi-compose:0.6.6")
-    implementation("io.github.feice11:mochi-ios:0.6.6")
-    implementation("io.github.feice11:mochi-icons:0.6.6")
-    implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2")
-
-    testImplementation(libs.junit)
-    androidTestImplementation(libs.androidx.junit)
-    androidTestImplementation(libs.androidx.espresso.core)
-    androidTestImplementation(platform(libs.androidx.compose.bom))
-    androidTestImplementation(libs.androidx.compose.ui.test.junit4)
-
-    debugImplementation(libs.androidx.compose.ui.tooling)
-    debugImplementation(libs.androidx.compose.ui.test.manifest)
+    implementation(libs.androidx.material3)
 }
