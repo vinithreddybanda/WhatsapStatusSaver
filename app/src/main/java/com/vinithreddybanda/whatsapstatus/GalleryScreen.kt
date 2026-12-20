@@ -48,6 +48,7 @@ import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.*
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiTabBarDefaults
+import ui.feice.mochi.basic.MochiToastState
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
@@ -92,7 +93,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
             if (index == 2) {
                 StatusStudioScreen(onSave = { toast.show("Draft saved") })
             } else {
-                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index)
+                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index, toast = toast)
             }
         }
         MochiToastHost(state = toast)
@@ -100,7 +101,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
 }
 
 @Composable
-private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean) {
+private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean, toast: MochiToastState) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
@@ -329,7 +330,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                                     destructive = true,
                                     onClick = {
                                         viewModel.deleteStatus(status) { ok ->
-                                            Toast.makeText(context, if (ok) "Removed from saved" else "Couldn't delete this status", Toast.LENGTH_SHORT).show()
+                                            toast.show(if (ok) "Removed from saved" else "Couldn't delete this status")
                                             selectedStatus = null
                                         }
                                     },
@@ -340,7 +341,13 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                                     leading = { MochiLucideIcon("download") },
                                     onClick = {
                                         viewModel.saveStatus(status) { ok ->
-                                            Toast.makeText(context, if (ok) "Saved to StatusSaver" else "Couldn't save this status", Toast.LENGTH_SHORT).show()
+                                            if (ok) {
+                                                toast.showUndo("Saved to StatusSaver", actionLabel = "Undo") {
+                                                    viewModel.deleteStatus(status) { }
+                                                }
+                                            } else {
+                                                toast.show("Couldn't save this status")
+                                            }
                                             selectedStatus = null
                                         }
                                     },
