@@ -125,10 +125,25 @@ jobs:
       - name: Publish Status Saver release
         env:
           GH_TOKEN: ${{ github.token }}
+        shell: bash
         run: |
-          gh release create "${{ steps.version.outputs.tag }}" "Status Saver.apk" \
+          set -euo pipefail
+          tag="${{ steps.version.outputs.tag }}"
+          gh release create "$tag" \
             --title "Status Saver ${{ steps.version.outputs.version_name }}" \
             --notes "Signed Status Saver APK. Built from commit $GITHUB_SHA. This build uses a temporary signing key; future APKs signed with a different key cannot update this installation."
+
+          release_id="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" --jq .id)"
+          curl --fail --show-error --silent --location \
+            -H "Authorization: Bearer $GH_TOKEN" \
+            -H "Accept: application/vnd.github+json" \
+            -H "Content-Type: application/octet-stream" \
+            --data-binary @"Status Saver.apk" \
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=Status%20Saver.apk"
+
+          uploaded_name="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
+            --jq '.assets[] | select(.name == "Status Saver.apk") | .name')"
+          test "$uploaded_name" = "Status Saver.apk"
 
       - name: Remove temporary signing keystore
         if: always()
