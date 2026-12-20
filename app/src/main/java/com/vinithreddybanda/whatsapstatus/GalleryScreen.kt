@@ -410,7 +410,7 @@ private fun GalleryPage(
                                         val longPress = awaitLongPressOrCancellation(down.id)
                                         if (longPress != null) {
                                             magnified = true
-                                            waitForUpOrCancellation(down.id)
+                                            waitForUpOrCancellation()
                                             magnified = false
                                         }
                                     }
