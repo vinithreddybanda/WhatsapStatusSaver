@@ -2,6 +2,11 @@ package com.vinithreddybanda.whatsapstatus
 
 import android.os.Bundle
 import androidx.activity.compose.setContent
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.FontWeight
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import ui.feice.mochi.ios.MochiIosTheme
@@ -35,7 +40,18 @@ class MainActivity : AppCompatActivity() {
                     scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.TranslucentFade),
                 ),
             ) {
-                GalleryScreen()
+                androidx.compose.runtime.CompositionLocalProvider(
+                    LocalContentColor provides Color(0xFFF5F5F7),
+                ) {
+                    ProvideTextStyle(
+                        TextStyle(
+                            color = Color(0xFFF5F5F7),
+                            fontWeight = FontWeight.SemiBold,
+                        ),
+                    ) {
+                        GalleryScreen()
+                    }
+                }
             }
         }
     }
