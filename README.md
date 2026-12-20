@@ -18,7 +18,7 @@ A minimal Android onboarding experience built with Jetpack Compose and Mochi Com
 ./gradlew assembleGithubRelease
 ```
 
-A signed GitHub release requires the repository secrets `RELEASE_KEYSTORE_BASE64`, `RELEASE_STORE_PASSWORD`, `RELEASE_KEY_ALIAS`, and `RELEASE_KEY_PASSWORD`.
+GitHub releases are signed with a temporary CI-generated keystore. The private key is deleted after publishing; APKs from later runs will have a different signing identity and cannot update an earlier installation. Configure a persistent private signing key outside the repository before distributing upgradeable production releases.
 
 ## Font attribution
 
