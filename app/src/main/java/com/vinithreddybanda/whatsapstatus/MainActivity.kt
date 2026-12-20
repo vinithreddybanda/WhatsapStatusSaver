@@ -10,6 +10,8 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.appcompat.app.AppCompatActivity
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -36,6 +38,7 @@ class MainActivity : AppCompatActivity() {
 
         var themeMode by mutableStateOf(preferences.getString("theme_mode", "System") ?: "System")
         setContent {
+            val poppins = FontFamily(Font(R.font.poppins_semibold, FontWeight.SemiBold))
             val dark = when (themeMode) {
                 "Light" -> false
                 "Dark" -> true
@@ -61,6 +64,7 @@ class MainActivity : AppCompatActivity() {
                         TextStyle(
                             color = if (dark) Color(0xFFF5F5F7) else Color(0xFF17171A),
                             fontWeight = FontWeight.SemiBold,
+                            fontFamily = poppins,
                         ),
                     ) {
                         GalleryScreen(
