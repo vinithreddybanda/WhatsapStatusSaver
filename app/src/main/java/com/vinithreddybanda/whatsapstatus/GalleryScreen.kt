@@ -272,86 +272,35 @@ private fun GalleryPage(
                     EmptyGallery("Storage access is disabled")
                 }
             } else if (visible.isNotEmpty()) {
-                item(key = "bento-gallery") {
-                    val columns = remember(visible) {
-                        val left = mutableListOf<Status>()
-                        val right = mutableListOf<Status>()
-                        var leftHeight = 0f
-                        var rightHeight = 0f
-                        visible.forEach { item ->
-                            val ratio = (item.aspectRatio ?: 0.82f).coerceIn(0.62f, 1.42f)
-                            val estimatedHeight = 1f / ratio
-                            if (leftHeight <= rightHeight) {
-                                left += item
-                                leftHeight += estimatedHeight
-                            } else {
-                                right += item
-                                rightHeight += estimatedHeight
-                            }
-                        }
-                        left to right
-                    }
-                    val leftColumn = columns.first
-                    val rightColumn = columns.second
+                items(visible.chunked(2), key = { row -> row.first().path }) { rowStatuses ->
                     Row(
                         Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 4.dp),
                         horizontalArrangement = Arrangement.spacedBy(10.dp),
                         verticalAlignment = Alignment.Top,
                     ) {
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            leftColumn.forEach { status ->
-                                StatusCard(
-                                    status = status,
-                                    lightbox = lightbox,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    isSaved = pageIndex == 3,
-                                    onMoreAction = { action ->
-                                        when (action) {
-                                            0 -> if (pageIndex == 3) {
-                                                viewModel.deleteSavedStatusWithUndo(status) { ok ->
-                                                    toast.show(if (ok) "Deleted" else "Could not delete this status")
-                                                }
-                                            } else viewModel.saveStatus(status) { ok ->
-                                                toast.show(if (ok) "Saved" else "Could not save this status")
+                        rowStatuses.forEach { status ->
+                            StatusCard(
+                                status = status,
+                                lightbox = lightbox,
+                                modifier = Modifier.weight(1f),
+                                isSaved = pageIndex == 3,
+                                onMoreAction = { action ->
+                                    when (action) {
+                                        0 -> if (pageIndex == 3) {
+                                            viewModel.deleteSavedStatusWithUndo(status) { ok ->
+                                                toast.show(if (ok) "Deleted" else "Could not delete this status")
                                             }
-                                            1 -> shareStatusFile(context, status.file, true) { toast.show(it) }
-                                            2 -> openStatusFile(context, status.file) { toast.show(it) }
+                                        } else viewModel.saveStatus(status) { ok ->
+                                            toast.show(if (ok) "Saved" else "Could not save this status")
                                         }
-                                    },
-                                    onClick = { lightbox.open(status.path) },
-                                )
-                            }
+                                        1 -> shareStatusFile(context, status.file, true) { toast.show(it) }
+                                        2 -> openStatusFile(context, status.file) { toast.show(it) }
+                                    }
+                                },
+                                onClick = { lightbox.open(status.path) },
+                            )
                         }
-                        Column(
-                            Modifier.weight(1f),
-                            verticalArrangement = Arrangement.spacedBy(12.dp),
-                        ) {
-                            rightColumn.forEach { status ->
-                                StatusCard(
-                                    status = status,
-                                    lightbox = lightbox,
-                                    modifier = Modifier.fillMaxWidth(),
-                                    isSaved = pageIndex == 3,
-                                    onMoreAction = { action ->
-                                        when (action) {
-                                            0 -> if (pageIndex == 3) {
-                                                viewModel.deleteSavedStatusWithUndo(status) { ok ->
-                                                    toast.show(if (ok) "Deleted" else "Could not delete this status")
-                                                }
-                                            } else viewModel.saveStatus(status) { ok ->
-                                                toast.show(if (ok) "Saved" else "Could not save this status")
-                                            }
-                                            1 -> shareStatusFile(context, status.file, true) { toast.show(it) }
-                                            2 -> openStatusFile(context, status.file) { toast.show(it) }
-                                        }
-                                    },
-                                    onClick = { lightbox.open(status.path) },
-                                )
-                            }
-                        }
+                        if (rowStatuses.size == 1) Spacer(Modifier.weight(1f))
                     }
                 }
             } else if (viewModel.isFetching ||
