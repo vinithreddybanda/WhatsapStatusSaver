@@ -505,7 +505,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                                 actionsSheet.hide(); selectedStatus = null; shareStatusFile(context, status.file, false) { toast.show(it) }
                             })
                             MochiListRow(title = "Open with another app", leading = { MochiLucideIcon("external-link") }, onClick = {
-                                actionsSheet.hide(); selectedStatus = null; openStatusFile(context, status.file)
+                                actionsSheet.hide(); selectedStatus = null; openStatusFile(context, status.file) { toast.show(it) }
                             })
                         }
                     }
