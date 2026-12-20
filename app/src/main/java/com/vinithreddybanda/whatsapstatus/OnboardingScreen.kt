@@ -65,7 +65,6 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
 import ui.feice.mochi.utils.rememberMochiHaptics
 import ui.feice.mochi.demo.onboarding.DownloadMark
-import ui.feice.mochi.demo.onboarding.HandwrittenGreeting
 import ui.feice.mochi.demo.onboarding.glassInk
 
 private const val WelcomeLeadMillis = 700L
@@ -129,11 +128,7 @@ internal fun OnboardingScreen() {
                 ui.feice.mochi.basic.Text(
                     text = "Welcome to Status Saver",
                     style = MochiTheme.textStyles.titleLarge.emphasized(),
-                    modifier = Modifier.mochiBlurReveal(
-                        { rise(entrance.value, 2) },
-                        blur = 10.dp,
-                        rise = 22.dp,
-                    ),
+                    modifier = Modifier.rise({ entrance.value }, 2),
                 )
             }
         }
@@ -149,11 +144,7 @@ internal fun OnboardingScreen() {
             modifier = Modifier
                 .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 24.dp)
-                .mochiBlurReveal(
-                    { rise(entrance.value, 3) },
-                    blur = 10.dp,
-                    rise = 22.dp,
-                ),
+                .rise({ entrance.value }, 3),
             minHeight = 54.dp,
         ) {
             MochiBlurText(
