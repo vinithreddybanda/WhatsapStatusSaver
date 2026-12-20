@@ -65,6 +65,7 @@ import ui.feice.mochi.effect.overscroll.MochiScrollDefaults
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.emphasized
+import ui.feice.mochi.navigation.MochiTitleBarDefaults
 import ui.feice.mochi.utils.rememberMochiHaptics
 
 private const val WelcomeLeadMillis = 700L
@@ -87,6 +88,7 @@ internal fun OnboardingScreen() {
             .systemBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Spacer(Modifier.height(MochiTitleBarDefaults.Height))
         BoxWithConstraints(
             Modifier
                 .weight(1f)
@@ -120,7 +122,7 @@ internal fun OnboardingScreen() {
         MochiButton(
             onClick = { haptics.tick() },
             modifier = Modifier
-                .fillMaxWidth()
+                .align(Alignment.CenterHorizontally)
                 .padding(horizontal = 24.dp)
                 .mochiBlurReveal(
                     { rise(entrance.value, 3) },
