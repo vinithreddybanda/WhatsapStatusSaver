@@ -664,13 +664,6 @@ private fun GalleryPage(
                 1 -> "Preview media, play videos, and save what matters in seconds."
                 else -> "Your status media stays on your device. You stay in control."
             }
-            var reveal by remember(onboardingStep) { mutableStateOf(false) }
-            val titleAlpha by androidx.compose.animation.core.animateFloatAsState(
-                targetValue = if (reveal) 1f else 0f,
-                animationSpec = androidx.compose.animation.core.tween(850),
-                label = "welcome-title",
-            )
-            LaunchedEffect(onboardingStep) { reveal = true }
             Box(
                 Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding(),
                 contentAlignment = Alignment.Center,
@@ -681,13 +674,7 @@ private fun GalleryPage(
                     verticalArrangement = Arrangement.spacedBy(18.dp),
                 ) {
                     MochiLucideIcon("images", size = 46.dp, contentDescription = null)
-                    androidx.compose.material3.Text(
-                        onboardingTitle,
-                        modifier = Modifier.alpha(titleAlpha),
-                        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
-                        fontWeight = FontWeight.SemiBold,
-                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-                    )
+                    AnimatedOnboardingTitle(onboardingTitle, onboardingStep)
                     androidx.compose.material3.Text(
                         onboardingDescription,
                         color = Color(0xFFB8B8C0),
