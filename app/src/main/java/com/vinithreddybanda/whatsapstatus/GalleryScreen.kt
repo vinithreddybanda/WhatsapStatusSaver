@@ -81,7 +81,11 @@ import java.util.Locale
 import androidx.compose.runtime.saveable.rememberSaveable
 
 @Composable
-fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
+fun GalleryScreen(
+    viewModel: MainViewModel = viewModel(),
+    themeMode: String = "System",
+    onThemeModeChange: (String) -> Unit = {},
+) {
     val tabs = remember {
         persistentListOf(
             MochiTabItem("All") { tint -> MochiLucideIcon("images", tint = tint) },
@@ -145,6 +149,19 @@ private fun GalleryPage(
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
     val permissionSheet = rememberMochiSheetState()
+    val settingsSheet = rememberMochiSheetState()
+    val aboutSheet = rememberMochiSheetState()
+    var showOnboarding by remember {
+        mutableStateOf(!context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+            .getBoolean("onboarding_complete", false))
+    }
+    var onboardingVisible by remember { mutableStateOf(false) }
+    LaunchedEffect(showOnboarding) {
+        if (showOnboarding) {
+            delay(280)
+            onboardingVisible = true
+        }
+    }
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -470,6 +487,156 @@ private fun GalleryPage(
                         ) {
                             MochiLucideIcon("external-link", size = 22.dp, contentDescription = "Open with")
                         }
+                    }
+                }
+            }
+        }
+
+
+        MochiBarIconButton(
+            onClick = { settingsSheet.show() },
+            modifier = Modifier.align(Alignment.TopEnd).statusBarsPadding().padding(top = 2.dp, end = 12.dp),
+        ) {
+            MochiLucideIcon("settings-2", size = 21.dp, contentDescription = "Settings")
+        }
+
+        MochiSheet(state = settingsSheet, onDismiss = { settingsSheet.hide() }) {
+            MochiSheetHeader(
+                title = "Settings",
+                navigationIcon = {
+                    MochiBarIconButton(onClick = { settingsSheet.hide() }) {
+                        MochiLucideIcon("x", contentDescription = "Close")
+                    }
+                },
+            )
+            MochiSheetContent {
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 20.dp, vertical = 12.dp),
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    MochiListSection(header = "Appearance") {
+                        listOf("System", "Light", "Dark").forEach { mode ->
+                            MochiListRow(
+                                title = mode,
+                                subtitle = if (themeMode == mode) "Selected" else null,
+                                leading = {
+                                    MochiLucideIcon(
+                                        when (mode) {
+                                            "Light" -> "sun"
+                                            "Dark" -> "moon"
+                                            else -> "smartphone"
+                                        },
+                                    )
+                                },
+                                onClick = { onThemeModeChange(mode) },
+                            )
+                        }
+                    }
+                    MochiListSection(header = "App") {
+                        MochiListRow(
+                            title = "Replay welcome",
+                            subtitle = "Show the introduction again",
+                            leading = { MochiLucideIcon("sparkles") },
+                            onClick = {
+                                settingsSheet.hide()
+                                showOnboarding = true
+                                onboardingVisible = true
+                            },
+                        )
+                        MochiListRow(
+                            title = "About",
+                            subtitle = "Version, privacy and open-source information",
+                            leading = { MochiLucideIcon("info") },
+                            onClick = {
+                                settingsSheet.hide()
+                                aboutSheet.show()
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
+        MochiSheet(state = aboutSheet, onDismiss = { aboutSheet.hide() }) {
+            MochiSheetHeader(
+                title = "About Status Saver",
+                navigationIcon = {
+                    MochiBarIconButton(onClick = { aboutSheet.hide() }) {
+                        MochiLucideIcon("arrow-left", contentDescription = "Back")
+                    }
+                },
+            )
+            MochiSheetContent {
+                Column(
+                    Modifier.fillMaxWidth().padding(24.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    MochiLucideIcon("images", size = 38.dp, contentDescription = null)
+                    androidx.compose.material3.Text(
+                        "Status Saver",
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineSmall,
+                        fontWeight = FontWeight.SemiBold,
+                    )
+                    androidx.compose.material3.Text(
+                        "Save and share WhatsApp status media already available on your device. " +
+                            "Your media stays on your device; this app does not upload it to a server.",
+                        color = Color(0xFFB8B8C0),
+                    )
+                    androidx.compose.material3.Text(
+                        "Built with Jetpack Compose, Media3 and Mochi Compose.",
+                        color = Color(0xFFB8B8C0),
+                    )
+                    androidx.compose.material3.Text(
+                        "Open source · Version 1.1",
+                        color = Color(0xFF8E8E98),
+                        style = androidx.compose.material3.MaterialTheme.typography.labelMedium,
+                    )
+                }
+            }
+        }
+
+        if (showOnboarding && onboardingVisible) {
+            Box(
+                Modifier.fillMaxSize().background(Color.Black).statusBarsPadding().navigationBarsPadding(),
+                contentAlignment = Alignment.Center,
+            ) {
+                var reveal by remember { mutableStateOf(false) }
+                val titleAlpha by androidx.compose.animation.core.animateFloatAsState(
+                    targetValue = if (reveal) 1f else 0f,
+                    animationSpec = androidx.compose.animation.core.tween(900),
+                    label = "welcome-title",
+                )
+                LaunchedEffect(Unit) { reveal = true }
+                Column(
+                    Modifier.fillMaxWidth().padding(horizontal = 30.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                    verticalArrangement = Arrangement.spacedBy(18.dp),
+                ) {
+                    MochiLucideIcon("images", size = 46.dp, contentDescription = null)
+                    androidx.compose.material3.Text(
+                        "Your statuses.\nBeautifully saved.",
+                        modifier = Modifier.graphicsLayer { alpha = titleAlpha },
+                        style = androidx.compose.material3.MaterialTheme.typography.headlineLarge,
+                        fontWeight = FontWeight.SemiBold,
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    androidx.compose.material3.Text(
+                        "Browse, preview and save the photos and videos shared with you.",
+                        color = Color(0xFFB8B8C0),
+                        textAlign = androidx.compose.ui.text.style.TextAlign.Center,
+                    )
+                    Spacer(Modifier.height(18.dp))
+                    MochiButton(
+                        onClick = {
+                            context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+                                .edit().putBoolean("onboarding_complete", true).apply()
+                            showOnboarding = false
+                            onboardingVisible = false
+                        },
+                        style = MochiButtonStyle.Glass,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        androidx.compose.material3.Text("Get started", fontWeight = FontWeight.SemiBold)
                     }
                 }
             }
