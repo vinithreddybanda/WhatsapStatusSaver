@@ -65,6 +65,10 @@ class StatusRepository {
 
     suspend fun getSavedStatuses(): List<Status> = withContext(Dispatchers.IO) {
         if (!savedPath.isDirectory) return@withContext emptyList()
+        if (undoTrash.isDirectory) {
+            val expiry = System.currentTimeMillis() - 24L * 60L * 60L * 1000L
+            undoTrash.listFiles()?.filter { it.isFile && it.lastModified() < expiry }?.forEach { it.delete() }
+        }
 
         savedPath.listFiles()
             ?.asSequence()
