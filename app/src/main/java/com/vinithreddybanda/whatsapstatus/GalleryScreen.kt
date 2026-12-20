@@ -36,6 +36,14 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.viewinterop.AndroidView
+import androidx.compose.material3.Slider
+import androidx.compose.material3.SliderDefaults
+import androidx.media3.common.MediaItem
+import androidx.media3.common.Player
+import androidx.media3.exoplayer.ExoPlayer
+import androidx.media3.ui.PlayerView
+import kotlinx.coroutines.delay
 import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.net.toUri
@@ -329,49 +337,66 @@ private fun GalleryPage(
                         .build()
                 }
                 Box(Modifier.fillMaxSize()) {
-                    Image(
-                        painter = rememberAsyncImagePainter(request),
-                        contentDescription = if (status.isVideo) "Video status" else "Image status",
-                        contentScale = ContentScale.Fit,
-                        modifier = Modifier
-                            .fillMaxSize()
-                            .pointerInput(key, mediaKeys) {
-                                var totalX = 0f
-                                var totalY = 0f
-                                awaitEachGesture {
-                                    val down = awaitFirstDown(
-                                        requireUnconsumed = false,
-                                        pass = PointerEventPass.Initial,
+                    if (status.isVideo) {
+                        VideoStatusPlayer(file = status.file)
+                    } else {
+                        var magnified by remember(key) { mutableStateOf(false) }
+                        Image(
+                            painter = rememberAsyncImagePainter(request),
+                            contentDescription = "Image status. Hold to magnify.",
+                            contentScale = ContentScale.Fit,
+                            modifier = Modifier
+                                .fillMaxSize()
+                                .graphicsLayer {
+                                    val scale = if (magnified) 2f else 1f
+                                    scaleX = scale
+                                    scaleY = scale
+                                }
+                                .pointerInput(key) {
+                                    androidx.compose.foundation.gestures.detectTapGestures(
+                                        onPress = {
+                                            tryAwaitRelease()
+                                            magnified = false
+                                        },
+                                        onLongPress = { magnified = true },
                                     )
-                                    totalX = 0f
-                                    totalY = 0f
-                                    while (true) {
-                                        val event = awaitPointerEvent(PointerEventPass.Initial)
-                                        val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                        if (change.pressed) {
-                                            val delta = change.positionChange()
-                                            totalX += delta.x
-                                            totalY += delta.y
-                                            if (kotlin.math.abs(totalX) > viewConfiguration.touchSlop &&
-                                                kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
-                                            ) {
-                                                change.consume()
+                                }
+                                .pointerInput(key, mediaKeys) {
+                                    var totalX = 0f
+                                    var totalY = 0f
+                                    awaitEachGesture {
+                                        val down = awaitFirstDown(
+                                            requireUnconsumed = false,
+                                            pass = PointerEventPass.Initial,
+                                        )
+                                        totalX = 0f
+                                        totalY = 0f
+                                        while (true) {
+                                            val event = awaitPointerEvent(PointerEventPass.Initial)
+                                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                                            if (change.pressed) {
+                                                val delta = change.positionChange()
+                                                totalX += delta.x
+                                                totalY += delta.y
+                                                if (kotlin.math.abs(totalX) > viewConfiguration.touchSlop &&
+                                                    kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                                                ) change.consume()
+                                            } else {
+                                                val threshold = 64.dp.toPx()
+                                                if (kotlin.math.abs(totalX) > threshold &&
+                                                    kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
+                                                ) {
+                                                    val currentIndex = mediaKeys.indexOf(key.toString())
+                                                    val nextIndex = if (totalX < 0f) currentIndex + 1 else currentIndex - 1
+                                                    mediaKeys.getOrNull(nextIndex)?.let(lightbox::open)
+                                                }
+                                                break
                                             }
-                                        } else {
-                                            val threshold = 64.dp.toPx()
-                                            if (kotlin.math.abs(totalX) > threshold &&
-                                                kotlin.math.abs(totalX) > kotlin.math.abs(totalY)
-                                            ) {
-                                                val currentIndex = mediaKeys.indexOf(key.toString())
-                                                val nextIndex = if (totalX < 0f) currentIndex + 1 else currentIndex - 1
-                                                mediaKeys.getOrNull(nextIndex)?.let(lightbox::open)
-                                            }
-                                            break
                                         }
                                     }
-                                }
-                            },
-                    )
+                                },
+                        )
+                    }
                     Row(
                         Modifier
                             .align(Alignment.BottomCenter)
@@ -592,6 +617,118 @@ private fun AccessRequiredContent(onGrant: () -> Unit) {
         )
         MochiListRow(title = "Continue", leading = { MochiLucideIcon("arrow-right") }, onClick = onGrant)
     }
+}
+
+
+@Composable
+private fun VideoStatusPlayer(file: File) {
+    val context = LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
+    val player = remember(file.absolutePath) {
+        ExoPlayer.Builder(context).build().apply {
+            setMediaItem(MediaItem.fromUri(file.toUri()))
+            repeatMode = Player.REPEAT_MODE_OFF
+            prepare()
+            playWhenReady = false
+        }
+    }
+    var isPlaying by remember(player) { mutableStateOf(false) }
+    var duration by remember(player) { mutableStateOf(0L) }
+    var position by remember(player) { mutableStateOf(0L) }
+    var seeking by remember(player) { mutableStateOf(false) }
+
+    DisposableEffect(player, lifecycleOwner) {
+        val listener = object : Player.Listener {
+            override fun onIsPlayingChanged(playing: Boolean) { isPlaying = playing }
+            override fun onPlaybackStateChanged(state: Int) {
+                if (state == Player.STATE_READY) duration = player.duration.coerceAtLeast(0L)
+            }
+        }
+        player.addListener(listener)
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_PAUSE) player.pause()
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            player.removeListener(listener)
+            player.release()
+        }
+    }
+    LaunchedEffect(player, seeking) {
+        while (true) {
+            if (!seeking) {
+                position = player.currentPosition.coerceAtLeast(0L)
+                if (player.duration > 0L) duration = player.duration
+            }
+            delay(250)
+        }
+    }
+
+    Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        AndroidView(
+            factory = { viewContext ->
+                PlayerView(viewContext).apply {
+                    useController = false
+                    this.player = player
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
+                    setBackgroundColor(android.graphics.Color.BLACK)
+                }
+            },
+            update = { it.player = player },
+            modifier = Modifier.fillMaxSize(),
+        )
+        MochiIconButton(
+            onClick = { if (player.isPlaying) player.pause() else player.play() },
+            style = MochiButtonStyle.Glass,
+        ) {
+            MochiLucideIcon(
+                if (isPlaying) "pause" else "play",
+                size = 30.dp,
+                contentDescription = if (isPlaying) "Pause video" else "Play video",
+            )
+        }
+        Column(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth()
+                .navigationBarsPadding().padding(start = 20.dp, end = 20.dp, bottom = 20.dp),
+            verticalArrangement = Arrangement.spacedBy(4.dp),
+        ) {
+            Slider(
+                value = if (duration > 0L) position.coerceIn(0L, duration).toFloat() else 0f,
+                onValueChange = {
+                    seeking = true
+                    position = it.toLong()
+                },
+                onValueChangeFinished = {
+                    player.seekTo(position)
+                    seeking = false
+                },
+                valueRange = 0f..(duration.coerceAtLeast(1L).toFloat()),
+                colors = SliderDefaults.colors(
+                    thumbColor = Color.White,
+                    activeTrackColor = Color.White,
+                    inactiveTrackColor = Color.White.copy(alpha = 0.28f),
+                ),
+            )
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.SpaceBetween) {
+                androidx.compose.material3.Text(
+                    formatPlaybackTime(position),
+                    color = Color.White,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                )
+                androidx.compose.material3.Text(
+                    formatPlaybackTime(duration),
+                    color = Color.White,
+                    style = androidx.compose.material3.MaterialTheme.typography.labelSmall,
+                )
+            }
+        }
+    }
+}
+
+private fun formatPlaybackTime(milliseconds: Long): String {
+    val seconds = (milliseconds / 1000L).coerceAtLeast(0L)
+    return "%d:%02d".format(Locale.ROOT, seconds / 60L, seconds % 60L)
 }
 
 private fun checkStoragePermission(context: Context): Boolean =
