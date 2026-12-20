@@ -92,7 +92,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
             if (index == 2) {
                 StatusStudioScreen(onSave = { toast.show("Draft saved") })
             } else {
-                GalleryPage(viewModel = viewModel, pageIndex = index)
+                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index)
             }
         }
         MochiToastHost(state = toast)
@@ -100,7 +100,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
 }
 
 @Composable
-private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int) {
+private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
@@ -139,7 +139,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int) {
         }
     }
 
-    DisposableEffect(lifecycleOwner) {
+    DisposableEffect(lifecycleOwner, isActive) {
+        if (!isActive) return@DisposableEffect onDispose { }
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
                 hasPermission = checkStoragePermission(context)
@@ -150,7 +151,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int) {
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
 
-    LaunchedEffect(hasPermission, showAccessSheet) {
+    LaunchedEffect(hasPermission, showAccessSheet, isActive) {
+        if (!isActive) return@LaunchedEffect
         if (hasPermission) {
             showAccessSheet = false
             viewModel.getStatuses()
@@ -159,7 +161,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int) {
             permissionSheet.show()
         }
     }
-    LaunchedEffect(selectedStatus) {
+    LaunchedEffect(selectedStatus, isActive) {
+        if (!isActive) return@LaunchedEffect
         if (selectedStatus != null) actionsSheet.show() else actionsSheet.hide()
     }
 
@@ -217,8 +220,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int) {
                             }
                         }
                     }
-                    (viewModel.isFetching && viewModel.selectedTab != StatusTab.Saved) ||
-                        (viewModel.isSavedFetching && viewModel.selectedTab == StatusTab.Saved) -> {
+                    (viewModel.isFetching && activeFilter != StatusTab.Saved) ||
+                        (viewModel.isSavedFetching && activeFilter == StatusTab.Saved) -> {
                         item(key = "loading") {
                             MochiListSection {
                                 MochiListRow(title = "Finding recent statuses", subtitle = "Your gallery will appear here.", loading = true)
