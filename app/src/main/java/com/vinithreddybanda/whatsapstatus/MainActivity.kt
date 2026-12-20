@@ -14,6 +14,7 @@ import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.theme.MochiGraphics
 import ui.feice.mochi.theme.MochiScrollEdge
+import ui.feice.mochi.theme.LocalMochiSymbolWeight
 import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.mochiGlassMaterials
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
@@ -42,11 +43,12 @@ class MainActivity : AppCompatActivity() {
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
                     LocalContentColor provides Color(0xFFF5F5F7),
+                    LocalMochiSymbolWeight provides FontWeight.Bold,
                 ) {
                     ProvideTextStyle(
                         TextStyle(
                             color = Color(0xFFF5F5F7),
-                            fontWeight = FontWeight.SemiBold,
+                            fontWeight = FontWeight.Bold,
                         ),
                     ) {
                         GalleryScreen()
