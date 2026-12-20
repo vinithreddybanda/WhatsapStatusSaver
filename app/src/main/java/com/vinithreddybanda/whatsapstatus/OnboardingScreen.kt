@@ -215,7 +215,8 @@ private fun GlassDownloadMark(
             val cy = size.height / 2f
             val unit = size.minDimension / 168f
             val stroke = 7.5f * unit
-            val path = Path().apply {
+            iconPath.reset()
+            iconPath.apply {
                 moveTo(cx, cy - 35f * unit)
                 lineTo(cx, cy + 22f * unit)
                 moveTo(cx - 21f * unit, cy + 2f * unit)
@@ -230,7 +231,7 @@ private fun GlassDownloadMark(
             }
             translate(left = 0f, top = -p * 1.5f * unit) {
                 drawPath(
-                    path = path,
+                    path = iconPath,
                     color = MochiTheme.colorScheme.primary,
                     style = Stroke(
                         width = stroke * (1f + p * 0.08f),
@@ -336,6 +337,16 @@ private fun Modifier.downloadGlassInk(
         shader.setFloatUniform("uR", 3.5.dp.toPx().coerceAtLeast(0.5f))
         shader.setFloatUniform("uSpec", 1f)
         val effect = android.graphics.RenderEffect.createRuntimeShaderEffect(shader, "content")
-        renderEffect = effect.asComposeRenderEffect()
+        val blurRadius = blur().coerceAtLeast(0f)
+        renderEffect = if (blurRadius > 0.5f) {
+            android.graphics.RenderEffect.createBlurEffect(
+                blurRadius,
+                blurRadius,
+                android.graphics.Shader.TileMode.DECAL,
+                effect,
+            ).asComposeRenderEffect()
+        } else {
+            effect.asComposeRenderEffect()
+        }
     }
 }
