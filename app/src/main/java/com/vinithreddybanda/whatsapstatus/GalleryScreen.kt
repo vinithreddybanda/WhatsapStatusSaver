@@ -55,6 +55,9 @@ import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
+import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiBackButton
+import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
@@ -76,10 +79,30 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
         )
     }
     val tabState = rememberMochiTabScaffoldState()
+    val nav = rememberMochiNavigator("home")
     val toast = rememberMochiToastState()
 
     Box(Modifier.fillMaxSize()) {
-        MochiTabScaffold(
+        MochiNavHost(nav, modifier = Modifier.fillMaxSize()) { route ->
+            if (route == "about") {
+                MochiLazyLargeTitleScaffold(
+                    title = "About",
+                    subtitle = "Status Saver",
+                    navigationIcon = { MochiBackButton() },
+                    actions = {
+                        MochiBarButton("Done", onClick = { nav.pop() }, navId = "status-saver.about")
+                    },
+                ) {
+                    item {
+                        MochiListSection(header = "Built with Mochi") {
+                            MochiListRow(title = "iOS appearance", subtitle = "Pure-black canvas and frosted glass")
+                            MochiListRow(title = "Adaptive materials", subtitle = "Frosted fallback on older Android")
+                            MochiListRow(title = "Motion and navigation", subtitle = "Spring transitions and predictive back")
+                        }
+                    }
+                }
+            } else {
+                MochiTabScaffold(
             items = tabs,
             adaptiveNavigation = false,
             state = tabState,
@@ -93,7 +116,8 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
             if (index == 2) {
                 StatusStudioScreen(onSave = { toast.show("Draft saved") })
             } else {
-                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index, toast = toast)
+                GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index, toast = toast, onOpenAbout = { nav.push("about") })
+            }
             }
         }
         MochiToastHost(state = toast)
@@ -101,7 +125,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
 }
 
 @Composable
-private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean, toast: MochiToastState) {
+private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Boolean, toast: MochiToastState, onOpenAbout: () -> Unit) {
     val context = LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     var hasPermission by remember { mutableStateOf(checkStoragePermission(context)) }
@@ -180,6 +204,13 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
             subtitle = if (pageIndex == 1) "Stories you kept" else "Your recent stories",
             onRefresh = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
             actions = {
+                MochiBarIconButton(
+                    onClick = onOpenAbout,
+                    navId = "status-saver.about",
+                    contentKey = "info",
+                ) {
+                    MochiLucideIcon("info", contentDescription = "About Status Saver")
+                }
                 MochiBarIconButton(
                     onClick = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
                     enabled = hasPermission,
