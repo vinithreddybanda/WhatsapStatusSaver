@@ -122,6 +122,29 @@ class MainViewModel : ViewModel() {
         }
     }
 
+    fun deleteSavedStatusWithUndo(status: Status, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = repository.deleteSavedStatusForUndo(status)
+            if (success) {
+                savedStatusList = savedStatusList.filterNot { it.path == status.path }
+                savedVisibleItemLimit = savedVisibleItemLimit.coerceAtMost(savedStatusList.size)
+            }
+            onResult(success)
+        }
+    }
+
+    fun undoDeleteSavedStatus(status: Status, onResult: (Boolean) -> Unit) {
+        viewModelScope.launch {
+            val success = repository.restoreDeletedStatus(status)
+            if (success) {
+                savedStatusList = repository.getSavedStatuses()
+                hasLoadedSavedStatuses = true
+                savedVisibleItemLimit = maxOf(savedVisibleItemLimit, pageSize)
+            }
+            onResult(success)
+        }
+    }
+
     fun deleteStatus(status: Status, onResult: (Boolean) -> Unit) {
         viewModelScope.launch {
             val success = repository.deleteStatus(status)
