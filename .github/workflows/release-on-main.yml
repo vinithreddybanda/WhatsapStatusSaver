@@ -4,6 +4,12 @@ on:
   push:
     branches:
       - zero-code-clean-start
+    paths:
+      - "app/**"
+      - "gradle/**"
+      - "build.gradle.kts"
+      - "settings.gradle.kts"
+      - "gradle.properties"
   workflow_dispatch:
 
 permissions:
@@ -139,11 +145,11 @@ jobs:
             -H "Accept: application/vnd.github+json" \
             -H "Content-Type: application/octet-stream" \
             --data-binary @"Status Saver.apk" \
-            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=Status%20Saver.apk"
+            "https://uploads.github.com/repos/$GITHUB_REPOSITORY/releases/$release_id/assets?name=Status.Saver.apk"
 
           uploaded_name="$(gh api "repos/$GITHUB_REPOSITORY/releases/tags/$tag" \
-            --jq '.assets[] | select(.name == "Status Saver.apk") | .name')"
-          test "$uploaded_name" = "Status Saver.apk"
+            --jq '.assets[] | select(.name == "Status.Saver.apk") | .name')"
+          test "$uploaded_name" = "Status.Saver.apk"
 
       - name: Remove temporary signing keystore
         if: always()
