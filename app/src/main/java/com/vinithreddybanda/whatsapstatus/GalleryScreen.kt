@@ -297,7 +297,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
     }
 
     Box(Modifier.fillMaxSize()) {
-        MochiLazyLargeTitleScaffold(
+        MochiLazyCompactTitleScaffold(
             title = "Status Saver",
             onRefresh = { if (hasPermission) viewModel.getStatuses(forceRefresh = true) },
             actions = {
