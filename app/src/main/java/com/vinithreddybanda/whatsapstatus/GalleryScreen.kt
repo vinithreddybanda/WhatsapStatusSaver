@@ -90,6 +90,11 @@ fun GalleryScreen(
     themeMode: String = "System",
     onThemeModeChange: (String) -> Unit = {},
 ) {
+    val darkSurface = when (themeMode) {
+        "Light" -> false
+        "Dark" -> true
+        else -> androidx.compose.foundation.isSystemInDarkTheme()
+    }
     val tabs = remember {
         persistentListOf(
             MochiTabItem("All") { tint -> MochiLucideIcon("images", tint = tint) },
@@ -102,7 +107,7 @@ fun GalleryScreen(
     val nav = rememberMochiNavigator("home")
     val toast = rememberMochiToastState()
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(Modifier.fillMaxSize().background(if (darkSurface) Color.Black else Color(0xFFF5F5F7))) {
         MochiNavHost(nav, modifier = Modifier.fillMaxSize(), predictiveBack = true) { _ ->
             androidx.activity.compose.BackHandler(enabled = tabState.selectedIndex != 0) {
                 tabState.select(0)
@@ -626,7 +631,7 @@ private fun GalleryPage(
                     androidx.compose.material3.Text(
                         "Save and share WhatsApp status media already available on your device. " +
                             "Your media stays on your device; this app does not upload it to a server.",
-                        color = Color(0xFFB8B8C0),
+                        color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant,
                     )
                     androidx.compose.material3.Text(
                         "Built with Jetpack Compose, Media3 and Mochi Compose.",
@@ -853,7 +858,7 @@ private fun EmptyGallery(title: String) {
         androidx.compose.material3.Text(
             title,
             style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
-            color = Color.White,
+            color = androidx.compose.material3.MaterialTheme.colorScheme.onSurface,
             fontWeight = FontWeight.Bold,
         )
     }
