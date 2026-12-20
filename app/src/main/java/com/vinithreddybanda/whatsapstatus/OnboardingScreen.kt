@@ -26,6 +26,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
@@ -82,7 +83,8 @@ internal fun OnboardingScreen() {
     Column(
         Modifier
             .fillMaxSize()
-            .background(MochiDefaults.groupedBackground()),
+            .background(MochiDefaults.groupedBackground())
+            .systemBarsPadding(),
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         BoxWithConstraints(
@@ -246,38 +248,42 @@ private fun GlassDownloadMark(
 
 @Composable
 private fun HandwrittenGreeting(modifier: Modifier = Modifier) {
-    val teluguFont = remember { FontFamily(Font(R.font.ntr_regular)) }
-    var greeting by remember { mutableStateOf("Hello") }
-    val progress = remember { Animatable(0f) }
-    val alpha = remember { Animatable(1f) }
-
+    var showTelugu by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         while (true) {
-            for (word in listOf("Hello", "నమస్కారం")) {
-                greeting = word
-                progress.snapTo(0f)
-                alpha.snapTo(1f)
-                progress.animateTo(1f, tween(1850, easing = LinearEasing))
-                delay(1250)
-                alpha.animateTo(0f, tween(420, easing = FastOutSlowInEasing))
-            }
+            showTelugu = false
+            delay(4300)
+            showTelugu = true
+            delay(3600)
         }
     }
 
-    Text(
-        text = greeting,
-        fontFamily = if (greeting == "Hello") FontFamily(Font(R.font.poppins_bold)) else teluguFont,
-        fontSize = 58.sp,
-        lineHeight = 72.sp,
-        color = MochiTheme.colorScheme.primary,
-        textAlign = TextAlign.Center,
-        modifier = modifier
-            .graphicsLayer { this.alpha = alpha.value }
-            .drawWithContent {
-                val revealWidth = size.width * progress.value
-                clipRect(right = revealWidth) { this@drawWithContent.drawContent() }
+    if (!showTelugu) {
+        HandwrittenHello(
+            color = MochiTheme.colorScheme.primary,
+            modifier = modifier,
+            startDelay = 0L,
+        )
+    } else {
+        val progress = remember { Animatable(0f) }
+        LaunchedEffect(showTelugu) {
+            progress.snapTo(0f)
+            progress.animateTo(1f, tween(1850, easing = LinearEasing))
+        }
+        Text(
+            text = "నమస్కారం",
+            fontFamily = FontFamily(Font(R.font.ntr_regular)),
+            fontSize = 54.sp,
+            lineHeight = 72.sp,
+            color = MochiTheme.colorScheme.primary,
+            textAlign = TextAlign.Center,
+            modifier = modifier.drawWithContent {
+                clipRect(right = size.width * progress.value) {
+                    this@drawWithContent.drawContent()
+                }
             },
-    )
+        )
+    }
 }
 
 private fun rise(progress: Float, index: Int): Float {
