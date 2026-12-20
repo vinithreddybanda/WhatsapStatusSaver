@@ -86,6 +86,33 @@ class StatusRepository {
         }
     }
 
+    private val undoTrash = File(savedPath, ".undo-trash")
+    private val deletedForUndo = mutableMapOf<String, File>()
+
+    suspend fun deleteSavedStatusForUndo(status: Status): Boolean = withContext(Dispatchers.IO) {
+        try {
+            if (!status.file.exists()) return@withContext false
+            if (!undoTrash.exists() && !undoTrash.mkdirs()) return@withContext false
+            val backup = File(undoTrash, "${System.currentTimeMillis()}_${status.file.name}")
+            if (!status.file.renameTo(backup)) return@withContext false
+            deletedForUndo[status.path] = backup
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    suspend fun restoreDeletedStatus(status: Status): Boolean = withContext(Dispatchers.IO) {
+        try {
+            val backup = deletedForUndo.remove(status.path) ?: return@withContext false
+            val destination = File(savedPath, status.title)
+            if (destination.exists()) destination.delete()
+            backup.renameTo(destination)
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     suspend fun deleteStatus(status: Status): Boolean = withContext(Dispatchers.IO) {
         try {
             status.file.exists() && status.file.delete()
