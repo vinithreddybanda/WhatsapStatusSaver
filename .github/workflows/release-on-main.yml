@@ -11,7 +11,7 @@ permissions:
 
 concurrency:
   group: status-saver-release
-  cancel-in-progress: false
+  cancel-in-progress: true
 
 jobs:
   release:
