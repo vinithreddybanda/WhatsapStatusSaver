@@ -43,10 +43,11 @@ class MainActivity : AppCompatActivity() {
         setContent {
             val themeReveal = rememberMochiThemeRevealState()
             val poppins = FontFamily(Font(R.font.poppins_semibold, FontWeight.SemiBold))
+            val systemDark = isSystemInDarkTheme()
             val dark = when (themeMode) {
                 "Light" -> false
                 "Dark" -> true
-                else -> isSystemInDarkTheme()
+                else -> systemDark
             }
             val frosted = MochiGlass(style = MochiGlassStyle.Frosted)
             MochiThemeRevealHost(state = themeReveal) {
@@ -78,7 +79,7 @@ class MainActivity : AppCompatActivity() {
                                 val nextDark = when (mode) {
                                     "Light" -> false
                                     "Dark" -> true
-                                    else -> isSystemInDarkTheme()
+                                    else -> systemDark
                                 }
                                 themeReveal.revealIfShadeChanges(dark, nextDark) {
                                     themeMode = mode
