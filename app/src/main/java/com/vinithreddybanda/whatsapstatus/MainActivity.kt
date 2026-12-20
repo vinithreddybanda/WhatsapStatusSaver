@@ -37,7 +37,7 @@ class MainActivity : AppCompatActivity() {
                 glassMaterial = frosted,
                 materials = mochiGlassMaterials(
                     glass = frosted,
-                    scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.TranslucentFade),
+                    scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.GradientBlur),
                 ),
             ) {
                 androidx.compose.runtime.CompositionLocalProvider(
