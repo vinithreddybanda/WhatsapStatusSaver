@@ -180,6 +180,14 @@ private fun GalleryPage(
             onboardingVisible = true
         }
     }
+    LaunchedEffect(isActive) {
+        if (isActive) {
+            val complete = context.getSharedPreferences("app_preferences", Context.MODE_PRIVATE)
+                .getBoolean("onboarding_complete", false)
+            showOnboarding = !complete
+            onboardingVisible = !complete
+        }
+    }
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -633,7 +641,7 @@ private fun GalleryPage(
             }
         }
 
-        if (showOnboarding && onboardingVisible) {
+        if (isActive && showOnboarding && onboardingVisible) {
             val onboardingTitle = when (onboardingStep) {
                 0 -> "Your statuses.\\nBeautifully saved."
                 1 -> "Every moment.\\nOne clean gallery."
