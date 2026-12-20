@@ -49,6 +49,8 @@ import ui.feice.mochi.basic.*
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiToastState
+import ui.feice.mochi.basic.MochiNotificationHost
+import ui.feice.mochi.basic.rememberMochiNotificationState
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
@@ -137,6 +139,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
     val backdrop = rememberMochiBackdrop()
     val permissionSheet = rememberMochiSheetState()
     val actionsSheet = rememberMochiSheetState()
+    val indexingNotification = rememberMochiNotificationState()
 
     val settingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult()
@@ -184,6 +187,19 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
             permissionSheet.hide()
         } else if (showAccessSheet) {
             permissionSheet.show()
+        }
+    }
+    LaunchedEffect(viewModel.isFetching, hasPermission, isActive) {
+        if (!isActive || !hasPermission || !viewModel.isFetching) {
+            indexingNotification.dismiss()
+        } else {
+            indexingNotification.show(
+                title = "Indexing statuses",
+                subtitle = "Scanning recent stories",
+                message = "New media will appear as soon as indexing finishes.",
+                time = "now",
+                icon = { MochiLucideIcon("scan-search") },
+            )
         }
     }
     LaunchedEffect(selectedStatus, isActive) {
@@ -333,6 +349,8 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                 }
             }
         }
+
+        MochiNotificationHost(state = indexingNotification)
 
         MochiSheet(state = actionsSheet, onDismiss = { selectedStatus = null }) {
             selectedStatus?.let { status ->
