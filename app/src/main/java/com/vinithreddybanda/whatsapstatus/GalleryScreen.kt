@@ -469,7 +469,7 @@ private fun GalleryPage(viewModel: MainViewModel, pageIndex: Int, isActive: Bool
                             )
                         }
                         MochiListSection(header = "Actions") {
-                            if (pageIndex == 1) {
+                            if (pageIndex == 3) {
                                 MochiListRow(
                                     title = "Delete saved status",
                                     leading = { MochiLucideIcon("trash-2") },
@@ -584,9 +584,13 @@ private fun EmptyGallery(title: String, subtitle: String) {
         horizontalAlignment = Alignment.CenterHorizontally,
         verticalArrangement = Arrangement.spacedBy(10.dp),
     ) {
-        MochiLucideIcon("folder-open", size = 34.dp, contentDescription = null)
-        androidx.compose.material3.Text(title, style = androidx.compose.material3.MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
-        androidx.compose.material3.Text(subtitle, style = androidx.compose.material3.MaterialTheme.typography.bodyMedium, color = androidx.compose.material3.MaterialTheme.colorScheme.onSurfaceVariant)
+        MochiLucideIcon("folder-open", size = 34.dp, contentDescription = null, tint = Color(0xFF25D366))
+        androidx.compose.material3.Text(
+            title,
+            style = androidx.compose.material3.MaterialTheme.typography.titleMedium,
+            color = Color.White,
+            fontWeight = FontWeight.Bold,
+        )
     }
 }
 
