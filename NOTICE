@@ -52,3 +52,20 @@ For questions, issues, or additional information, please visit:
 https://github.com/vinithreddybanda/WhatsapStatusSaver
 
 To report security vulnerabilities, please email:  vinithreddybanda@gmail.com
+
+================================================================================
+
+THIRD-PARTY SOURCE ATTRIBUTION
+
+Mochi Compose v0.6.6 source is vendored in this repository from:
+https://github.com/feice11/mochi-compose
+Pinned commit: 741812395fe377a5ab75c40a96a1cad1bacd96f3
+
+Vendored modules:
+- mochi-compose
+- mochi-ios
+- mochi-lint
+- Selected original Welcome-page ink and shader helper sources under app/src/main/java/ui/feice/mochi/demo
+
+Copyright 2026, mochi-compose contributors. Licensed under Apache License 2.0.
+A copy is provided in MOCHI-LICENSE.txt. Additional upstream attribution and third-party dependency notices are in MOCHI_THIRD_PARTY_NOTICES.md.
