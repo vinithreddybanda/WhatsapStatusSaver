@@ -50,6 +50,8 @@ import coil.request.ImageRequest
 import com.vinithreddybanda.whatsapstatus.model.Status
 import kotlinx.collections.immutable.persistentListOf
 import ui.feice.mochi.basic.*
+import ui.feice.mochi.basic.MochiIconDropdown
+import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiToastState
@@ -242,9 +244,26 @@ private fun GalleryPage(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             leftColumn.forEach { status ->
-                                StatusCard(status, lightbox, Modifier.fillMaxWidth()) {
-                                    lightbox.open(status.path)
-                                }
+                                StatusCard(
+                                    status = status,
+                                    lightbox = lightbox,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    isSaved = pageIndex == 3,
+                                    onMoreAction = { action ->
+                                        when (action) {
+                                            0 -> if (pageIndex == 3) {
+                                                viewModel.deleteSavedStatusWithUndo(status) { ok ->
+                                                    toast.show(if (ok) "Deleted" else "Could not delete this status")
+                                                }
+                                            } else viewModel.saveStatus(status) { ok ->
+                                                toast.show(if (ok) "Saved" else "Could not save this status")
+                                            }
+                                            1 -> shareStatusFile(context, status.file, true) { toast.show(it) }
+                                            2 -> openStatusFile(context, status.file) { toast.show(it) }
+                                        }
+                                    },
+                                    onClick = { lightbox.open(status.path) },
+                                )
                             }
                         }
                         Column(
@@ -252,9 +271,26 @@ private fun GalleryPage(
                             verticalArrangement = Arrangement.spacedBy(12.dp),
                         ) {
                             rightColumn.forEach { status ->
-                                StatusCard(status, lightbox, Modifier.fillMaxWidth()) {
-                                    lightbox.open(status.path)
-                                }
+                                StatusCard(
+                                    status = status,
+                                    lightbox = lightbox,
+                                    modifier = Modifier.fillMaxWidth(),
+                                    isSaved = pageIndex == 3,
+                                    onMoreAction = { action ->
+                                        when (action) {
+                                            0 -> if (pageIndex == 3) {
+                                                viewModel.deleteSavedStatusWithUndo(status) { ok ->
+                                                    toast.show(if (ok) "Deleted" else "Could not delete this status")
+                                                }
+                                            } else viewModel.saveStatus(status) { ok ->
+                                                toast.show(if (ok) "Saved" else "Could not save this status")
+                                            }
+                                            1 -> shareStatusFile(context, status.file, true) { toast.show(it) }
+                                            2 -> openStatusFile(context, status.file) { toast.show(it) }
+                                        }
+                                    },
+                                    onClick = { lightbox.open(status.path) },
+                                )
                             }
                         }
                     }
@@ -280,7 +316,7 @@ private fun GalleryPage(
         MochiLightbox(
             state = lightbox,
             backdrop = backdrop,
-            targetAspectRatio = 3f / 4f,
+            targetAspectRatio = (allMedia[lightbox.activeKey]?.aspectRatio ?: (9f / 16f)).coerceIn(0.35f, 2.4f),
         ) { key ->
             allMedia[key]?.let { status ->
                 val request = remember(status.path, status.timestamp) {
@@ -448,6 +484,8 @@ private fun StatusCard(
     status: Status,
     lightbox: MochiLightboxState,
     modifier: Modifier = Modifier,
+    isSaved: Boolean,
+    onMoreAction: (Int) -> Unit,
     onClick: () -> Unit,
 ) {
     val context = LocalContext.current
@@ -488,17 +526,42 @@ private fun StatusCard(
                 modifier = Modifier.fillMaxSize(),
             )
         }
-        androidx.compose.material3.Text(
-            formatStatusTime(status.timestamp),
-            modifier = Modifier.fillMaxWidth().padding(start = 3.dp, top = 6.dp, end = 3.dp),
-            style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(
-                fontWeight = FontWeight.Bold,
-            ),
-            color = Color(0xFFB8B8C0),
-            textAlign = androidx.compose.ui.text.style.TextAlign.End,
-            maxLines = 1,
-            overflow = TextOverflow.Ellipsis,
-        )
+        Row(
+            modifier = Modifier.fillMaxWidth().heightIn(min = 36.dp).padding(start = 3.dp, top = 3.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.SpaceBetween,
+        ) {
+            androidx.compose.material3.Text(
+                formatStatusTime(status.timestamp),
+                modifier = Modifier.weight(1f),
+                style = androidx.compose.material3.MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.SemiBold),
+                color = Color(0xFFB8B8C0),
+                textAlign = androidx.compose.ui.text.style.TextAlign.Start,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            val menuItems = remember(isSaved) {
+                if (isSaved) persistentListOf(
+                    MochiItem(label = "Delete", destructive = true, icon = { tint -> MochiLucideIcon("trash-2", tint = tint) }),
+                    MochiItem(label = "Share", icon = { tint -> MochiLucideIcon("share-2", tint = tint) }),
+                    MochiItem(label = "Open with", icon = { tint -> MochiLucideIcon("external-link", tint = tint) }),
+                ) else persistentListOf(
+                    MochiItem(label = "Save", icon = { tint -> MochiLucideIcon("download", tint = tint) }),
+                    MochiItem(label = "Share", icon = { tint -> MochiLucideIcon("share-2", tint = tint) }),
+                    MochiItem(label = "Open with", icon = { tint -> MochiLucideIcon("external-link", tint = tint) }),
+                )
+            }
+            var menuExpanded by remember(status.path) { mutableStateOf(false) }
+            MochiIconDropdown(
+                expanded = menuExpanded,
+                onExpandedChange = { menuExpanded = it },
+                items = menuItems,
+                onItemClick = onMoreAction,
+                size = 36.dp,
+            ) {
+                MochiLucideIcon("ellipsis", size = 19.dp, contentDescription = "More options")
+            }
+        }
     }
 }
 
