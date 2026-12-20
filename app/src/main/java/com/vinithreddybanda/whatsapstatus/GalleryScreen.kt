@@ -121,6 +121,7 @@ fun GalleryScreen(viewModel: MainViewModel = viewModel()) {
                 GalleryPage(viewModel = viewModel, pageIndex = index, isActive = tabState.selectedIndex == index, toast = toast, onOpenAbout = { nav.push("about") })
             }
             }
+            }
         }
         MochiToastHost(state = toast)
     }
