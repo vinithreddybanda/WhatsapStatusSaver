@@ -58,7 +58,7 @@ import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
-import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -198,7 +198,7 @@ private fun GalleryPage(
     }
 
     Box(Modifier.fillMaxSize()) {
-        MochiLazyCompactTitleScaffold(
+        MochiLazyLargeTitleScaffold(
             title = "Status Saver",
             onRefresh = {
                 if (hasPermission) viewModel.getStatuses(forceRefresh = true)
