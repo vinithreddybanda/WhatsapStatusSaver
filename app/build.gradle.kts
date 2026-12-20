@@ -84,6 +84,8 @@ dependencies {
     implementation("io.github.feice11:mochi-compose:0.6.6")
     implementation("io.github.feice11:mochi-ios:0.6.6")
     implementation("io.github.feice11:mochi-icons:0.6.6")
+    implementation("androidx.media3:media3-exoplayer:1.9.0")
+    implementation("androidx.media3:media3-ui:1.9.0")
     implementation("org.jetbrains.kotlinx:kotlinx-collections-immutable:0.5.2")
     testImplementation(libs.junit)
     androidTestImplementation(libs.androidx.junit)
