@@ -150,7 +150,10 @@ private fun GalleryPage(
 
     val lightbox = rememberMochiLightboxState()
     val backdrop = rememberMochiBackdrop()
-    val permissionSheet = rememberMochiSheetState()
+    val permissionSheet = rememberMochiSheetState(
+        detents = listOf(MochiSheetDetent.Large),
+        initial = MochiSheetDetent.Large,
+    )
     val settingsSheet = rememberMochiSheetState(
         detents = listOf(MochiSheetDetent.Large),
         initial = MochiSheetDetent.Large,
@@ -216,7 +219,7 @@ private fun GalleryPage(
             showAccessSheet = false
             viewModel.getStatuses()
             permissionSheet.hide()
-        } else if (showAccessSheet) {
+        } else if (showAccessSheet && !showOnboarding) {
             permissionSheet.show()
         }
     }
