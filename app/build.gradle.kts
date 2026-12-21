@@ -5,11 +5,11 @@ plugins {
 }
 
 android {
-    namespace = "ui.feice.mochi.starter"
+    namespace = "vinith.statussaver"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "ui.feice.mochi.starter"
+        applicationId = "vinith.statussaver"
         minSdk = 23
         targetSdk = 35
         versionCode = 1
