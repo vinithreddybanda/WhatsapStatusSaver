@@ -28,7 +28,7 @@ import ui.feice.mochi.theme.ThemeController
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 
 /** Application entry point, ready to copy into a new project. */
-class MochiAppStarterActivity : ComponentActivity() {
+class MainActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
