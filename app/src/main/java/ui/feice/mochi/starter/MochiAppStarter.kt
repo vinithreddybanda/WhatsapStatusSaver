@@ -27,7 +27,7 @@ import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.ThemeController
 import ui.feice.mochi.utils.mochiEnableEdgeToEdge
 
-/** 可直接拷进新项目的启动入口。 */
+/** Application entry point, ready to copy into a new project. */
 class MochiAppStarterActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         mochiEnableEdgeToEdge()
@@ -39,14 +39,17 @@ class MochiAppStarterActivity : ComponentActivity() {
 private const val Home = "home"
 private const val Detail = "detail"
 
-// 两页的主操作共用同一 navId，侧推时顶栏按钮才能配对变形
+// Both pages share the same primary action navId so the toolbar buttons can morph together during a side push.
 private const val PrimaryAction = "starter.primary"
 
 /**
- * 只含接线的应用骨架：根主题、越界回弹、导航栈、共享顶栏与跨页提示条。
+ * App skeleton containing only the wiring: root theme, overscroll, navigation stack,
+ * shared toolbar, and cross-page toast host.
  *
- * 正文故意留空。每页先写清这一页最主要做什么、视觉重心是什么、故意不放什么（或用草稿模式出草稿），
- * 再按应用接入规范挑组件排版；不要从示例目录的演示页复制版面。
+ * Page content is intentionally left empty. Before building each page, define its primary
+ * purpose, visual focus, and what it deliberately excludes (or use draft mode to create a draft).
+ * Then choose and arrange components according to the app integration guidelines; do not copy
+ * layouts from the demo screens.
  */
 @Composable
 fun MochiAppStarter(modifier: Modifier = Modifier) {
@@ -58,20 +61,20 @@ fun MochiAppStarter(modifier: Modifier = Modifier) {
         ProvideMochiOverscroll {
             MochiNavHost(nav, modifier.fillMaxSize()) { route ->
                 val back: @Composable () -> Unit = { MochiBackButton(history = ::starterTitle) }
-                // 正文有卡片外分组小标题时改用 MochiLazyCompactTitleScaffold
+                // Use MochiLazyCompactTitleScaffold instead when the page has small section headings outside cards.
                 when (route) {
                     Home -> MochiLazyLargeTitleScaffold(
                         title = starterTitle(Home),
                         actions = {
                             MochiBarIconButton(
                                 onClick = { nav.push(Detail) },
-                                modifier = Modifier.semantics { contentDescription = "新建" },
+                                modifier = Modifier.semantics { contentDescription = "New" },
                                 navId = PrimaryAction,
                                 contentKey = "plus",
                             ) { MochiLucideIcon("plus") }
                         },
                     ) {
-                        // 本页内容
+                        // Page content
                     }
 
                     Detail -> MochiLazyLargeTitleScaffold(
@@ -79,27 +82,27 @@ fun MochiAppStarter(modifier: Modifier = Modifier) {
                         navigationIcon = back,
                         actions = {
                             MochiBarButton(
-                                "完成",
+                                "Done",
                                 onClick = {
-                                    toast.show("已保存")
+                                    toast.show("Saved")
                                     nav.pop()
                                 },
                                 navId = PrimaryAction,
                             )
                         },
                     ) {
-                        // 本页内容
+                        // Page content
                     }
                 }
             }
-            // 放在 NavHost 外，翻页时提示不中断
+            // Keep the toast host outside the NavHost so notifications remain visible during navigation.
             MochiToastHost(toast)
         }
     }
 }
 
 private fun starterTitle(route: String): String = when (route) {
-    Home -> "首页"
-    Detail -> "新建"
+    Home -> "Home"
+    Detail -> "New"
     else -> route
 }
