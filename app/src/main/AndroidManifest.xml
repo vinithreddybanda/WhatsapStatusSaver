@@ -7,7 +7,7 @@
         android:supportsRtl="true"
         android:theme="@android:style/Theme.Material.Light.NoActionBar">
         <activity
-            android:name="ui.feice.mochi.starter.MochiAppStarterActivity"
+            android:name="ui.feice.mochi.starter.MainActivity"
             android:colorMode="wideColorGamut"
             android:exported="true"
             android:windowSoftInputMode="adjustResize">
