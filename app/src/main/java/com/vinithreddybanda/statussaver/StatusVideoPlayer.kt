@@ -15,7 +15,7 @@ import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiLucideIcon
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiSlider
 import ui.feice.mochi.basic.Text
 import com.vinithreddybanda.statussaver.data.StatusMedia
@@ -54,7 +54,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                 PlayerView(it).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    player = this@applyPlayer(player)
+                    this.player = player
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -101,5 +101,3 @@ private fun timeLabel(ms: Long): String {
     val seconds = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(seconds / 60, seconds % 60)
 }
-
-private fun PlayerView.applyPlayer(player: ExoPlayer): ExoPlayer = player
