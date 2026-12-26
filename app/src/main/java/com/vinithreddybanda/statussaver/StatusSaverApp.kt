@@ -42,6 +42,7 @@ import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -159,7 +160,7 @@ fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
-    val repository = remember(context) { StatusRepository(context) }
+    val repository = remember(context) { StatusRepository() }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val systemDark = isSystemInDarkTheme()
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", systemDark)) }
@@ -239,7 +240,17 @@ fun StatusSaverApp() {
     }
 
     LaunchedEffect(hasStorageAccess) {
-        media = if (hasStorageAccess) repository.scan() else emptyList()
+        if (!hasStorageAccess) {
+            media = emptyList()
+        } else {
+            media = repository.scan()
+            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+                while (true) {
+                    kotlinx.coroutines.delay(10_000)
+                    media = repository.scan()
+                }
+            }
+        }
     }
 
     DisposableEffect(repository, hasStorageAccess) {
