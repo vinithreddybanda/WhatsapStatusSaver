@@ -318,6 +318,8 @@ fun StatusVideoPlayer(media: StatusMedia) {
                         MochiLinearGauge(
                             value = (if (isScrubbing) scrubPosition else position).toFloat(),
                             range = 0f..duration.toFloat().coerceAtLeast(1f),
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.24f),
                             modifier = Modifier
                                 .fillMaxWidth()
                                 .pointerInput(duration) {
