@@ -72,6 +72,7 @@ import ui.feice.mochi.basic.MochiItem
 import ui.feice.mochi.basic.MochiShareAction
 import ui.feice.mochi.basic.MochiSharePreview
 import ui.feice.mochi.basic.MochiShareSheet
+import ui.feice.mochi.basic.MochiShareTarget
 import ui.feice.mochi.basic.MochiTooltip
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSheet
@@ -543,6 +544,10 @@ private fun StatusHome(
         state = tabState,
         onSelect = onTabSelected,
         behavior = MochiTabBarDefaults.iconOnlyBehavior(),
+        colors = MochiTabBarDefaults.colors(
+            selectedContent = MochiTheme.colorScheme.onSurface,
+            content = MochiTheme.colorScheme.onSurfaceVariant,
+        ),
         background = MochiDefaults.groupedBackground(),
         collapseOnScroll = true,
         swipeBetweenTabs = true,
@@ -610,7 +615,11 @@ private fun GalleryPage(
         },
         actions = {
             MochiTooltip(text = "Add status folder") {
-                ui.feice.mochi.basic.MochiBarIconButton(onClick = onAddFolder) {
+                ui.feice.mochi.basic.MochiBarIconButton(
+                    onClick = onAddFolder,
+                    navId = "status.home.add-folder",
+                    contentKey = "folder-plus",
+                ) {
                     MochiLucideIcon("folder-plus")
                 }
             }
@@ -813,7 +822,11 @@ private fun AboutPage(onBack: () -> Unit) {
     MochiLazyCompactTitleScaffold(
         title = "About",
         navigationIcon = {
-            MochiBarIconButton(onClick = onBack) {
+            MochiBarIconButton(
+                onClick = onBack,
+                navId = "app.navigation.back",
+                contentKey = "back",
+            ) {
                 MochiLucideIcon("chevron-left")
             }
         },
@@ -916,7 +929,11 @@ private fun MediaDetailPage(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     MochiTooltip(text = "Back") {
-                        MochiBarIconButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
+                        MochiBarIconButton(
+                            onClick = onBack,
+                            navId = "app.navigation.back",
+                            contentKey = "back",
+                        ) { MochiLucideIcon("chevron-left") }
                     }
                     MochiBlurText(
                         text = media.name,
@@ -926,7 +943,11 @@ private fun MediaDetailPage(
                         color = Color.White,
                     )
                     MochiTooltip(text = if (isSaved) "Remove from saved" else "Save") {
-                        MochiBarIconButton(onClick = onSave) {
+                        MochiBarIconButton(
+                            onClick = onSave,
+                            navId = "media.viewer.save",
+                            contentKey = "bookmark",
+                        ) {
                             MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
                         }
                     }
@@ -991,6 +1012,20 @@ private fun MediaDetailPage(
                         contentScale = ContentScale.Crop,
                     )
                 },
+            ),
+            targets = persistentListOf(
+                MochiShareTarget(
+                    id = "whatsapp",
+                    label = "WhatsApp",
+                    icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
+                    onClick = onRepost,
+                ),
+                MochiShareTarget(
+                    id = "android-share",
+                    label = "More apps",
+                    icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                    onClick = onShare,
+                ),
             ),
             actions = persistentListOf(
                 MochiShareAction(
