@@ -828,7 +828,8 @@ private fun MediaDetailPage(
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
-            .mochiBackdropSource(backdrop),
+            .mochiBackdropSource(backdrop)
+            .mochiSheetBackdrop(shareSheetState),
     ) {
         if (media.isVideo) {
             StatusVideoPlayer(media)
