@@ -923,6 +923,7 @@ private fun MediaDetailPage(
                 modifier = Modifier.align(Alignment.TopStart)
                     .statusBarsPadding()
                     .padding(start = 16.dp, top = 10.dp),
+                material = MochiTheme.materials.controlGlass,
             ) {
                 Row(
                     Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
@@ -961,7 +962,11 @@ private fun MediaDetailPage(
                     .padding(horizontal = 16.dp, vertical = 12.dp),
                 verticalArrangement = Arrangement.spacedBy(10.dp),
             ) {
-                MochiGlassCapsule(backdrop = backdrop, modifier = Modifier.fillMaxWidth()) {
+                MochiGlassCapsule(
+                    backdrop = backdrop,
+                    modifier = Modifier.fillMaxWidth(),
+                    material = MochiTheme.materials.controlGlass,
+                ) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
                     ) {
