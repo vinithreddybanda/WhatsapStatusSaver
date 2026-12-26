@@ -63,6 +63,7 @@ fun StatusSaverApp() {
         mutableStateOf(prefs.getStringSet(FOLDERS, emptySet())?.toSet() ?: emptySet())
     }
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", true)) }
+    var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
     var onboardingPage by remember { mutableIntStateOf(if (folders.isEmpty()) 0 else 2) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var columns by remember { mutableIntStateOf(3) }
@@ -73,6 +74,16 @@ fun StatusSaverApp() {
     }
     var showInfo by remember { mutableStateOf(false) }
     var showAbout by remember { mutableStateOf(false) }
+
+    val saveFolderPicker = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.OpenDocumentTree(),
+    ) { uri: Uri? ->
+        if (uri != null) {
+            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            saveFolderUri = uri.toString()
+            prefs.edit().putString("save_folder", saveFolderUri).apply()
+        }
+    }
 
     val folderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -117,7 +128,7 @@ fun StatusSaverApp() {
                         visible.getOrNull(next)?.let { selectedMedia = it }
                     },
                     onDownload = {
-                        runCatching { MediaActions.saveToGallery(context, active) }
+                        runCatching { saveFolderUri?.let { MediaActions.saveToTree(context, active, Uri.parse(it)) } ?: MediaActions.saveToGallery(context, active) }
                             .onSuccess { Toast.makeText(context, "Saved to DCIM / Status Saver", Toast.LENGTH_SHORT).show() }
                             .onFailure { Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show() }
                     },
@@ -160,6 +171,8 @@ fun StatusSaverApp() {
                     },
                     onAbout = { showAbout = true },
                     folderCount = folders.size,
+                    saveFolder = saveFolderUri,
+                    onChooseSaveFolder = { saveFolderPicker.launch(null) },
                     onClearFolders = {
                         folders.forEach { raw ->
                             runCatching {
@@ -236,6 +249,8 @@ private fun StatusHome(
     onDarkModeChanged: (Boolean) -> Unit,
     onAbout: () -> Unit,
     folderCount: Int,
+    saveFolder: String?,
+    onChooseSaveFolder: () -> Unit,
     onClearFolders: () -> Unit,
 ) {
     val backdrop = rememberMochiBackdrop()
@@ -264,6 +279,8 @@ private fun StatusHome(
                         darkMode = darkMode,
                         onDarkModeChanged = onDarkModeChanged,
                         folderCount = folderCount,
+                        saveFolder = saveFolder,
+                        onChooseSaveFolder = onChooseSaveFolder,
                         onAddFolder = onAddFolder,
                         onClearFolders = onClearFolders,
                         onAbout = onAbout,
@@ -368,6 +385,8 @@ private fun SettingsPage(
     darkMode: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
     folderCount: Int,
+    saveFolder: String?,
+    onChooseSaveFolder: () -> Unit,
     onAddFolder: () -> Unit,
     onClearFolders: () -> Unit,
     onAbout: () -> Unit,
@@ -384,6 +403,8 @@ private fun SettingsPage(
         Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("Status folders")
             Text("$folderCount folder(s) connected")
+            Text("Save location: " + (saveFolder ?: "DCIM / Status Saver"))
+            MochiButton(onClick = onChooseSaveFolder, modifier = Modifier.fillMaxWidth()) { Text("Choose save location") }
             MochiButton(onClick = onAddFolder, modifier = Modifier.fillMaxWidth()) {
                 Text("Add WhatsApp / Business / cloned folder")
             }
