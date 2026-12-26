@@ -85,3 +85,25 @@ dependencies {
     implementation("androidx.media3:media3-exoplayer:1.9.0")
     implementation("androidx.media3:media3-ui:1.9.0")
 }
+
+
+// Geist Sans is fetched at build time and bundled as an Android font resource.
+// The pinned upstream tag keeps builds reproducible; no runtime font download is used.
+val geistFontFile = layout.projectDirectory.file("src/main/res/font/geist.ttf")
+val downloadGeistFont by tasks.registering {
+    outputs.file(geistFontFile)
+    doLast {
+        val target = geistFontFile.asFile
+        if (!target.exists() || target.length() == 0L) {
+            target.parentFile.mkdirs()
+            java.net.URL(
+                "https://raw.githubusercontent.com/vercel/geist-font/v1.10.0/fonts/Geist/variable/Geist%5Bwght%5D.ttf"
+            ).openStream().use { input ->
+                target.outputStream().use { output -> input.copyTo(output) }
+            }
+        }
+    }
+}
+tasks.named("preBuild").configure {
+    dependsOn(downloadGeistFont)
+}
