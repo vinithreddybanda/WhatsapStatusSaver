@@ -283,6 +283,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                         .navigationBarsPadding()
                         .padding(start = 18.dp, end = 18.dp, bottom = 78.dp)
                         .fillMaxWidth(),
+                    material = MochiTheme.materials.controlGlass,
                 ) {
                     Column(
                         Modifier.fillMaxWidth().padding(horizontal = 14.dp, vertical = 10.dp),
