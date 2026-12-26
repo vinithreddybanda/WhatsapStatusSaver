@@ -5,6 +5,7 @@ import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioManager
 import android.view.ViewGroup
+import android.view.LayoutInflater
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -73,7 +74,6 @@ fun StatusVideoPlayer(media: StatusMedia) {
                     .build(),
             )
             playWhenReady = true
-            prepare()
         }
     }
 
@@ -144,26 +144,24 @@ fun StatusVideoPlayer(media: StatusMedia) {
     }
 
     DisposableEffect(owner, player, activity) {
-        var resumeAfterBackground = false
+        var prepared = false
         val originalBrightness = activity?.window?.attributes?.screenBrightness ?: -1f
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
+                Lifecycle.Event.ON_START -> {
+                    if (!prepared) {
+                        player.prepare()
+                        prepared = true
+                    }
+                    player.play()
+                }
                 Lifecycle.Event.ON_STOP -> {
-                    // A long-press speed modifier must never leak into background playback.
                     if (longPressSpeedActive) {
                         player.setPlaybackSpeed(speedBeforeLongPress)
                         playbackSpeed = speedBeforeLongPress
                         longPressSpeedActive = false
                     }
-                    // Preserve playWhenReady while buffering as well as while actively rendering.
-                    resumeAfterBackground = player.playWhenReady
                     player.pause()
-                }
-                Lifecycle.Event.ON_START -> {
-                    if (resumeAfterBackground) {
-                        player.play()
-                        resumeAfterBackground = false
-                    }
                 }
                 else -> Unit
             }
@@ -355,14 +353,15 @@ fun StatusVideoPlayer(media: StatusMedia) {
                         }
                     }
                 },
-            factory = {
-                PlayerView(it).apply {
+            factory = { viewContext ->
+                (LayoutInflater.from(viewContext)
+                    .inflate(R.layout.status_player_view, null, false) as PlayerView).apply {
                     useController = false
-                    resizeMode = resizeMode
+                    this.resizeMode = resizeMode
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                     setKeepContentOnPlayerReset(true)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    this.player = player
+                    player = player
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
                         ViewGroup.LayoutParams.MATCH_PARENT,
@@ -373,6 +372,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                 if (view.player !== player) view.player = player
                 if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
             },
+            onRelease = { view -> view.player = null },
         )
 
         if (controlsVisible) {
