@@ -1002,7 +1002,6 @@ private fun MediaDetailPage(
     }
 }
 
-@Composable
 private val videoThumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
 
 private object StatusThumbnailMemory {
