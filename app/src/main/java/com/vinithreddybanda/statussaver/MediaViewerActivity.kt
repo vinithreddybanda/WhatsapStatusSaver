@@ -19,6 +19,7 @@ import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -69,7 +70,8 @@ class MediaViewerActivity : ComponentActivity() {
         pager.adapter = adapter
 
         playerView = PlayerView(this).apply {
-            useController = false
+            useController = true
+            controllerShowTimeoutMs = 3_000
             setShutterBackgroundColor(Color.BLACK)
             setBackgroundColor(Color.BLACK)
             visibility = View.GONE
@@ -169,7 +171,7 @@ class MediaViewerActivity : ComponentActivity() {
 
     private fun attachSelectedVideo() {
         val item = items.getOrNull(currentIndex)?.takeIf { it.isVideo } ?: return
-        if (isFinishing || isDestroyed) return
+        if (isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) return
         val active = player ?: ExoPlayer.Builder(this).build().also { created ->
             created.setAudioAttributes(AudioAttributes.DEFAULT, true)
             created.setHandleAudioBecomingNoisy(true)
