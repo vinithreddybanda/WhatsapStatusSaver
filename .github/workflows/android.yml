@@ -27,11 +27,10 @@ jobs:
           java-version: '17'
 
       - name: Restore persistent signing key
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: ~/.android/debug.keystore
           key: status-saver-signing-v1
-          save-always: true
 
       - name: Create signing key if missing
         run: |
@@ -45,6 +44,13 @@ jobs:
               -keyalg RSA -keysize 2048 -validity 10000 \
               -dname "CN=Status Saver,O=Android,C=IN"
           fi
+
+      - name: Save persistent signing key
+        if: always()
+        uses: actions/cache/save@v4
+        with:
+          path: ~/.android/debug.keystore
+          key: status-saver-signing-v1
 
       - name: Set up Gradle
         uses: gradle/actions/setup-gradle@v4
