@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.media.MediaMetadataRetriever
+import android.util.LruCache
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -14,6 +15,7 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
@@ -37,6 +39,7 @@ import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.*
@@ -44,6 +47,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
@@ -556,19 +560,25 @@ private fun GalleryPage(
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
-                val startingColumns = currentColumns
-                var accumulatedZoom = 1f
+                var accumulatedScale = 1f
+                var lastAppliedColumns = currentColumns
                 do {
                     val event = awaitPointerEvent()
                     if (event.changes.count { it.pressed } >= 2) {
-                        accumulatedZoom *= event.calculateZoom()
-                        val columnDelta = if (accumulatedZoom >= 1f) {
-                            ((accumulatedZoom - 1f) * 3f).roundToInt()
-                        } else {
-                            -((1f / accumulatedZoom - 1f) * 3f).roundToInt()
+                        accumulatedScale *= event.calculateZoom()
+                        when {
+                            accumulatedScale >= 1.16f && lastAppliedColumns > 2 -> {
+                                lastAppliedColumns -= 1
+                                onColumnsChanged(lastAppliedColumns)
+                                accumulatedScale = 1f
+                            }
+                            accumulatedScale <= 0.862f && lastAppliedColumns < 6 -> {
+                                lastAppliedColumns += 1
+                                onColumnsChanged(lastAppliedColumns)
+                                accumulatedScale = 1f
+                            }
                         }
-                        onColumnsChanged((startingColumns - columnDelta).coerceIn(2, 6))
-                        event.changes.forEach { it.consume() }
+                        event.changes.filter { it.pressed }.forEach { it.consume() }
                     }
                 } while (event.changes.any { it.pressed })
             }
@@ -601,7 +611,9 @@ private fun GalleryPage(
         } else {
             items(rows, key = { row -> row.first().uri.toString() }) { row ->
                 Row(
-                    Modifier.fillMaxWidth().padding(horizontal = 1.5.dp),
+                    Modifier.fillMaxWidth()
+                        .animateItem()
+                        .padding(horizontal = 1.5.dp),
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     row.forEach { item ->
@@ -668,6 +680,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
     ) {
         Box(
             Modifier.fillMaxWidth()
+                .animateContentSize(animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f))
                 .aspectRatio(0.78f)
                 .mochiNavSource(
                     key = sourceKey,
@@ -1004,6 +1017,17 @@ private fun MediaDetailPage(
 }
 
 @Composable
+private object StatusThumbnailMemory {
+    private val cache = LruCache<String, Bitmap>(20 * 1024 * 1024)
+
+    fun get(key: String): Bitmap? = cache.get(key)
+
+    fun put(key: String, bitmap: Bitmap) {
+        if (!bitmap.isRecycled) cache.put(key, bitmap)
+    }
+}
+
+@Composable
 private fun StatusThumbnail(
     media: StatusMedia,
     modifier: Modifier = Modifier,
@@ -1020,41 +1044,48 @@ private fun StatusThumbnail(
     }
 
     val context = androidx.compose.ui.platform.LocalContext.current
-    val frame by produceState<Bitmap?>(initialValue = null, key1 = media.uri) {
-        value = withContext(Dispatchers.IO) {
-            val retriever = MediaMetadataRetriever()
-            try {
-                retriever.setDataSource(context, media.uri)
-                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                    retriever.getScaledFrameAtTime(
-                        500_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                        480,
-                        800,
-                    )
-                } else {
-                    retriever.getFrameAtTime(
-                        500_000L,
-                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                    )
-                }
-                bitmap?.let {
-                    if (it.width <= 480 && it.height <= 800) {
-                        it
-                    } else {
-                        val scale = minOf(480f / it.width, 800f / it.height).coerceAtMost(1f)
-                        Bitmap.createScaledBitmap(
-                            it,
-                            (it.width * scale).roundToInt().coerceAtLeast(1),
-                            (it.height * scale).roundToInt().coerceAtLeast(1),
-                            true,
-                        )
+    val cacheKey = remember(media.uri, media.modifiedAt, media.size) {
+        "${media.uri}:${media.modifiedAt}:${media.size}"
+    }
+    val frame by produceState<Bitmap?>(initialValue = StatusThumbnailMemory.get(cacheKey), key1 = cacheKey) {
+        if (value == null) {
+            value = withContext(Dispatchers.IO) {
+                StatusThumbnailMemory.get(cacheKey) ?: run {
+                    val retriever = MediaMetadataRetriever()
+                    try {
+                        retriever.setDataSource(context, media.uri)
+                        val extracted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                            retriever.getScaledFrameAtTime(
+                                500_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                480,
+                                800,
+                            )
+                        } else {
+                            retriever.getFrameAtTime(
+                                500_000L,
+                                MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                            )
+                        }
+                        val scaled = extracted?.let {
+                            if (it.width <= 480 && it.height <= 800) it
+                            else {
+                                val scale = minOf(480f / it.width, 800f / it.height).coerceAtMost(1f)
+                                Bitmap.createScaledBitmap(
+                                    it,
+                                    (it.width * scale).roundToInt().coerceAtLeast(1),
+                                    (it.height * scale).roundToInt().coerceAtLeast(1),
+                                    true,
+                                )
+                            }
+                        }
+                        scaled?.also { StatusThumbnailMemory.put(cacheKey, it) }
+                    } catch (_: Exception) {
+                        null
+                    } finally {
+                        runCatching { retriever.release() }
                     }
                 }
-            } catch (_: Exception) {
-                null
-            } finally {
-                runCatching { retriever.release() }
             }
         }
     }
