@@ -30,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
@@ -49,6 +50,7 @@ import com.vinithreddybanda.statussaver.data.StatusRepository
 import java.text.DateFormat
 import java.util.Date
 import kotlinx.collections.immutable.persistentListOf
+import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarIconButton
@@ -262,9 +264,9 @@ fun StatusSaverApp() {
                         onTabSelected = { selectedTab = it },
                         columns = columns,
                         onColumnsChanged = { columns = it },
-                        onOpen = {
-                            selectedMedia = it
-                            navigator.push("detail", from = it.uri.toString())
+                        onOpen = { item, sourceKey ->
+                            selectedMedia = item
+                            navigator.push("detail", from = sourceKey)
                         },
                         onAddFolder = { folderPicker.launch(null) },
                         darkMode = darkMode,
@@ -463,27 +465,29 @@ private fun GalleryPage(
     media: List<StatusMedia>,
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
-    onOpen: (StatusMedia) -> Unit,
+    onOpen: (StatusMedia, String) -> Unit,
     onAddFolder: () -> Unit,
 ) {
+    val currentColumns by rememberUpdatedState(columns)
     MochiLazyGridLargeTitleScaffold(
         title = title,
         columns = GridCells.Fixed(columns),
-        modifier = Modifier.fillMaxSize().pointerInput(columns) {
-            var accumulatedZoom = 1f
+        modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
+                val startingColumns = currentColumns
+                var accumulatedZoom = 1f
                 do {
                     val event = awaitPointerEvent()
                     if (event.changes.count { it.pressed } >= 2) {
                         accumulatedZoom *= event.calculateZoom()
-                        if (accumulatedZoom > 1.16f) {
-                            onColumnsChanged((columns - 1).coerceAtLeast(2))
-                            accumulatedZoom = 1f
-                        } else if (accumulatedZoom < 0.86f) {
-                            onColumnsChanged((columns + 1).coerceAtMost(6))
-                            accumulatedZoom = 1f
+                        val columnDelta = if (accumulatedZoom >= 1f) {
+                            ((accumulatedZoom - 1f) * 3f).roundToInt()
+                        } else {
+                            -((1f / accumulatedZoom - 1f) * 3f).roundToInt()
                         }
+                        val targetColumns = (startingColumns - columnDelta).coerceIn(2, 6)
+                        if (targetColumns != currentColumns) onColumnsChanged(targetColumns)
                         event.changes.forEach { it.consume() }
                     }
                 } while (event.changes.any { it.pressed })
@@ -520,20 +524,20 @@ private fun GalleryPage(
             }
         } else {
             items(media, key = { it.uri.toString() }) { item ->
-                StatusTile(item = item, onClick = { onOpen(item) })
+                val sourceKey = "$title:${item.uri}"
+                StatusTile(item = item, sourceKey = sourceKey, onClick = { onOpen(item, sourceKey) })
             }
         }
     }
 }
 
 @Composable
-private fun StatusTile(item: StatusMedia, onClick: () -> Unit) {
-    val key = item.uri.toString()
+private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit) {
     Box(
         Modifier.fillMaxWidth()
             .aspectRatio(0.78f)
             .mochiNavSource(
-                key = key,
+                key = sourceKey,
                 cornerRadius = 16.dp,
                 color = MochiTheme.colorScheme.surfaceVariant,
             )
@@ -689,6 +693,15 @@ private fun MediaDetailPage(
                 contentScale = ContentScale.Fit,
             )
         }
+
+        Box(
+            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(148.dp)
+                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+        )
+        Box(
+            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.dp)
+                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))),
+        )
 
         CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
             MochiGlassCapsule(
