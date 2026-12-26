@@ -12,13 +12,24 @@ import androidx.documentfile.provider.DocumentFile
 import java.io.File
 
 object MediaActions {
+
+    private fun copyMedia(context: Context, source: Uri, destination: Uri) {
+        val resolver = context.contentResolver
+        val input = resolver.openInputStream(source)
+            ?: throw IllegalStateException("Unable to read source media")
+        input.use { sourceStream ->
+            val output = resolver.openOutputStream(destination, "w")
+                ?: throw IllegalStateException("Unable to open destination media")
+            output.use { destinationStream ->
+                sourceStream.copyTo(destinationStream)
+            }
+        }
+    }
     fun saveToTree(context: Context, media: StatusMedia, treeUri: Uri): Uri? {
         val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
         val destination = root.createFile(media.mimeType, media.name) ?: return null
         return try {
-            context.contentResolver.openInputStream(media.uri)?.use { input ->
-                context.contentResolver.openOutputStream(destination.uri)?.use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Unable to read source media")
+            copyMedia(context, media.uri, destination.uri)
             destination.uri
         } catch (error: Exception) {
             destination.delete()
@@ -84,9 +95,7 @@ object MediaActions {
         }
         val destination = resolver.insert(collection, values) ?: return null
         return try {
-            resolver.openInputStream(media.uri)?.use { input ->
-                resolver.openOutputStream(destination)?.use { output -> input.copyTo(output) }
-            } ?: throw IllegalStateException("Unable to read source media")
+            copyMedia(context, media.uri, destination)
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 resolver.update(destination, ContentValues().apply {
                     put(MediaStore.MediaColumns.IS_PENDING, 0)

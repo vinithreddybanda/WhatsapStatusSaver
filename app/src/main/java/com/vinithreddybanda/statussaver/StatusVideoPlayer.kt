@@ -146,27 +146,34 @@ fun StatusVideoPlayer(media: StatusMedia) {
     DisposableEffect(owner, player, activity) {
         var prepared = false
         val originalBrightness = activity?.window?.attributes?.screenBrightness ?: -1f
+        fun startPlayback() {
+            if (!prepared) {
+                player.prepare()
+                prepared = true
+            }
+            player.play()
+        }
+
+        fun stopPlayback() {
+            if (longPressSpeedActive) {
+                player.setPlaybackSpeed(speedBeforeLongPress)
+                playbackSpeed = speedBeforeLongPress
+                longPressSpeedActive = false
+            }
+            player.pause()
+        }
+
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
-                Lifecycle.Event.ON_START -> {
-                    if (!prepared) {
-                        player.prepare()
-                        prepared = true
-                    }
-                    player.play()
-                }
-                Lifecycle.Event.ON_STOP -> {
-                    if (longPressSpeedActive) {
-                        player.setPlaybackSpeed(speedBeforeLongPress)
-                        playbackSpeed = speedBeforeLongPress
-                        longPressSpeedActive = false
-                    }
-                    player.pause()
-                }
+                Lifecycle.Event.ON_START -> startPlayback()
+                Lifecycle.Event.ON_STOP -> stopPlayback()
                 else -> Unit
             }
         }
         owner.lifecycle.addObserver(observer)
+        if (owner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            startPlayback()
+        }
         activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
             if (longPressSpeedActive) {

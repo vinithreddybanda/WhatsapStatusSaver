@@ -4,6 +4,7 @@ import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.FileObserver
+import android.os.storage.StorageManager
 import android.net.Uri
 import java.io.Closeable
 import java.io.File
@@ -35,6 +36,15 @@ class StatusRepository(private val context: Context) {
     private fun storageRoots(): List<File> = buildList {
         add(Environment.getExternalStorageDirectory())
 
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val storageManager = context.getSystemService(Context.STORAGE_SERVICE) as? StorageManager
+            storageManager?.storageVolumes.orEmpty().forEach { volume ->
+                volume.directory?.let(::add)
+            }
+        }
+
+        // Keep this fallback for API 26–29 and OEMs that expose app-specific
+        // external directories even when StorageVolume.directory is unavailable.
         val appSpecificDirs = runCatching {
             context.getExternalFilesDirs(null).filterNotNull()
         }.getOrDefault(emptyList())
