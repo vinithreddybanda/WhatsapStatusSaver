@@ -4,6 +4,8 @@ import android.Manifest
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
+import android.graphics.Bitmap
+import android.media.MediaMetadataRetriever
 import android.net.Uri
 import android.os.Build
 import android.os.Environment
@@ -19,6 +21,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
@@ -41,6 +44,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.calculateZoom
@@ -709,10 +713,9 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
                 Modifier.fillMaxWidth().heightIn(max = 520.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                AsyncImage(
-                    model = item.uri,
-                    contentDescription = item.name,
-                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                StatusThumbnail(
+                    media = item,
+                    modifier = Modifier.fillMaxWidth().heightIn(min = 220.dp, max = 520.dp),
                     contentScale = ContentScale.Fit,
                 )
             }
@@ -732,9 +735,8 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
         ) {
-            AsyncImage(
-                model = item.uri,
-                contentDescription = item.name,
+            StatusThumbnail(
+                media = item,
                 modifier = Modifier.fillMaxSize().mochiNavSharedElement(coverKey, shape = tileShape),
                 contentScale = ContentScale.Crop,
             )
@@ -1010,9 +1012,8 @@ private fun MediaDetailPage(
                 title = media.name,
                 subtitle = formatBytes(media.size) + " · " + media.mimeType,
                 thumbnail = {
-                    AsyncImage(
-                        model = media.uri,
-                        contentDescription = media.name,
+                    StatusThumbnail(
+                        media = media,
                         modifier = Modifier.size(48.dp).clip(MochiRoundedRectangle(12.dp)),
                         contentScale = ContentScale.Crop,
                     )
@@ -1064,6 +1065,84 @@ private fun MediaDetailPage(
                 ),
             ),
         )
+    }
+}
+
+@Composable
+private fun StatusThumbnail(
+    media: StatusMedia,
+    modifier: Modifier = Modifier,
+    contentScale: ContentScale = ContentScale.Crop,
+) {
+    if (!media.isVideo) {
+        AsyncImage(
+            model = media.uri,
+            contentDescription = media.name,
+            modifier = modifier,
+            contentScale = contentScale,
+        )
+        return
+    }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val frame by produceState<Bitmap?>(initialValue = null, key1 = media.uri) {
+        value = withContext(Dispatchers.IO) {
+            val retriever = MediaMetadataRetriever()
+            try {
+                retriever.setDataSource(context, media.uri)
+                val bitmap = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
+                    retriever.getScaledFrameAtTime(
+                        500_000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                        480,
+                        800,
+                    )
+                } else {
+                    retriever.getFrameAtTime(
+                        500_000L,
+                        MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                    )
+                }
+                bitmap?.let {
+                    if (it.width <= 480 && it.height <= 800) {
+                        it
+                    } else {
+                        val scale = minOf(480f / it.width, 800f / it.height).coerceAtMost(1f)
+                        Bitmap.createScaledBitmap(
+                            it,
+                            (it.width * scale).roundToInt().coerceAtLeast(1),
+                            (it.height * scale).roundToInt().coerceAtLeast(1),
+                            true,
+                        )
+                    }
+                }
+            } catch (_: Exception) {
+                null
+            } finally {
+                runCatching { retriever.release() }
+            }
+        }
+    }
+
+    val thumbnail = frame
+    if (thumbnail != null) {
+        Image(
+            bitmap = thumbnail.asImageBitmap(),
+            contentDescription = media.name,
+            modifier = modifier,
+            contentScale = contentScale,
+        )
+    } else {
+        Box(
+            modifier = modifier.background(MochiTheme.colorScheme.surfaceVariant),
+            contentAlignment = Alignment.Center,
+        ) {
+            MochiLucideIcon(
+                "video",
+                tint = MochiTheme.colorScheme.onSurfaceVariant,
+                modifier = Modifier.size(24.dp),
+            )
+        }
     }
 }
 
