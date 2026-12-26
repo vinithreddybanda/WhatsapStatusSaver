@@ -60,6 +60,14 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiBarGroupItem
+import ui.feice.mochi.basic.MochiContextMenu
+import ui.feice.mochi.basic.MochiFloatingToolbar
+import ui.feice.mochi.basic.MochiItem
+import ui.feice.mochi.basic.MochiShareAction
+import ui.feice.mochi.basic.MochiSharePreview
+import ui.feice.mochi.basic.MochiShareSheet
+import ui.feice.mochi.basic.MochiTooltip
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.MochiTabBarDefaults
@@ -74,6 +82,8 @@ import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.icons.LocalMochiIconStyle
+import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.ios.MochiIosTheme
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -94,6 +104,7 @@ import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.MochiTextStyles
+import ui.feice.mochi.theme.LocalMochiSymbolWeight
 import ui.feice.mochi.theme.emphasized
 
 private const val PREFS = "status_saver"
@@ -242,6 +253,10 @@ fun StatusSaverApp() {
         ),
         textStyles = geistTextStyles(),
     ) {
+        CompositionLocalProvider(
+            LocalMochiIconStyle provides MochiIconStyle.Filled,
+            LocalMochiSymbolWeight provides FontWeight.SemiBold,
+        ) {
         when (onboardingPage) {
             0 -> WelcomePage(onContinue = { requestStorageAccess() })
             1 -> AccessPage(onChooseFolder = { requestStorageAccess() })
@@ -346,6 +361,7 @@ fun StatusSaverApp() {
                     )
                 }
             }
+        }
         }
     }
 }
@@ -585,32 +601,73 @@ private fun GalleryPage(
 
 @Composable
 private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit) {
-    Box(
-        Modifier.fillMaxWidth()
-            .aspectRatio(0.78f)
-            .mochiNavSource(
-                key = sourceKey,
-                cornerRadius = 16.dp,
-                color = MochiTheme.colorScheme.surfaceVariant,
-            )
-            .clip(MochiRoundedRectangle(16.dp))
-            .background(MochiTheme.colorScheme.surfaceVariant)
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center,
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val menuItems = remember(item) {
+        persistentListOf(
+            MochiItem(
+                label = "Save",
+                icon = { tint -> MochiLucideIcon("download", tint = tint) },
+                onClick = { runCatching { MediaActions.saveToGallery(context, item) } },
+            ),
+            MochiItem(
+                label = "Repost to WhatsApp",
+                icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
+                onClick = { MediaActions.share(context, item, whatsappOnly = true) },
+            ),
+            MochiItem(
+                label = "Share",
+                divider = true,
+                icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                onClick = { MediaActions.share(context, item) },
+            ),
+        )
+    }
+    MochiContextMenu(
+        items = menuItems,
+        shape = MochiRoundedRectangle(16.dp),
+        cornerRadius = 16.dp,
+        previewCornerRadius = 24.dp,
+        preview = {
+            Box(
+                Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                AsyncImage(
+                    model = item.uri,
+                    contentDescription = item.name,
+                    modifier = Modifier.fillMaxWidth().heightIn(max = 520.dp),
+                    contentScale = ContentScale.Fit,
+                )
+            }
+        },
     ) {
-        if (!item.isVideo) {
+        Box(
+            Modifier.fillMaxWidth()
+                .aspectRatio(0.78f)
+                .mochiNavSource(
+                    key = sourceKey,
+                    cornerRadius = 16.dp,
+                    color = MochiTheme.colorScheme.surfaceVariant,
+                )
+                .clip(MochiRoundedRectangle(16.dp))
+                .background(MochiTheme.colorScheme.surfaceVariant)
+                .clickable(onClick = onClick),
+            contentAlignment = Alignment.Center,
+        ) {
             AsyncImage(
                 model = item.uri,
                 contentDescription = item.name,
                 modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
-        } else {
-            Box(
-                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                MochiLucideIcon("play", tint = Color.White, modifier = Modifier.size(30.dp))
+            if (item.isVideo) {
+                Box(
+                    Modifier.align(Alignment.BottomEnd).padding(8.dp)
+                        .size(30.dp).background(Color.Black.copy(alpha = 0.48f), MochiRoundedRectangle(15.dp)),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    MochiLucideIcon("play", tint = Color.White, modifier = Modifier.size(16.dp))
+                }
             }
         }
     }
