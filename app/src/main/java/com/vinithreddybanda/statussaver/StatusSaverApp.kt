@@ -16,6 +16,9 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -27,6 +30,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.input.pointer.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.text.TextStyle
@@ -672,24 +676,28 @@ private fun MediaDetailPage(
         if (media.isVideo) {
             StatusVideoPlayer(media)
         } else {
+            var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
+            val zoomState = rememberTransformableState { zoomChange, _, _ ->
+                zoom = (zoom * zoomChange).coerceIn(1f, 5f)
+            }
             AsyncImage(
                 model = media.uri,
                 contentDescription = media.name,
                 modifier = Modifier.fillMaxSize()
-                    .pointerInput(media.uri) {
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                if (event.changes.size == 1 && event.changes.first().pressed) {
-                                    val delta = event.changes.first().positionChange().x
-                                    drag += delta
+                    .graphicsLayer { scaleX = zoom; scaleY = zoom }
+                    .transformable(zoomState)
+                    .pointerInput(media.uri, zoom) {
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, amount -> if (zoom <= 1.02f) drag += amount },
+                            onDragEnd = {
+                                if (zoom <= 1.02f) {
+                                    if (drag < -70f) onNext(1)
+                                    if (drag > 70f) onNext(-1)
                                 }
-                            } while (event.changes.any { it.pressed })
-                            if (drag < -70f) onNext(1)
-                            if (drag > 70f) onNext(-1)
-                            drag = 0f
-                        }
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f },
+                        )
                     },
                 contentScale = ContentScale.Fit,
             )
