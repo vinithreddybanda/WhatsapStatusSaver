@@ -53,7 +53,6 @@ import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.Text
@@ -68,6 +67,9 @@ import ui.feice.mochi.ios.MochiIosTheme
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiTabScaffold
+import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
+import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
@@ -399,7 +401,7 @@ private fun StatusHome(
     onChooseSaveFolder: () -> Unit,
     onClearFolders: () -> Unit,
 ) {
-    val backdrop = rememberMochiBackdrop()
+    val tabState = rememberMochiTabScaffoldState()
     val tabItems = remember {
         persistentListOf(
             MochiTabItem("All", icon = { tint -> MochiLucideIcon("layout-grid", tint = tint) }),
@@ -409,60 +411,47 @@ private fun StatusHome(
             MochiTabItem("Settings", icon = { tint -> MochiLucideIcon("settings", tint = tint) }),
         )
     }
-    Box(
-        Modifier.fillMaxSize()
-            .background(MochiDefaults.groupedBackground())
-            .mochiBackdropSource(backdrop),
-    ) {
+
+    LaunchedEffect(selectedTab) {
+        tabState.select(selectedTab)
+    }
+
+    MochiTabScaffold(
+        items = tabItems,
+        state = tabState,
+        onSelect = onTabSelected,
+        behavior = MochiTabBarDefaults.iconOnlyBehavior(),
+        background = MochiDefaults.groupedBackground(),
+        collapseOnScroll = true,
+        swipeBetweenTabs = true,
+        modifier = Modifier.fillMaxSize(),
+    ) { page ->
         Column(
             Modifier.fillMaxSize()
-                .systemBarsPadding()
+                .statusBarsPadding()
                 .padding(horizontal = 18.dp),
         ) {
             Spacer(Modifier.height(12.dp))
-            AnimatedContent(
-                targetState = selectedTab,
-                transitionSpec = {
-                    (fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f)) +
-                        slideInHorizontally { it / 18 }) togetherWith
-                        (fadeOut(spring(dampingRatio = 1f, stiffness = 420f)) +
-                            slideOutHorizontally { -it / 24 })
-                },
-                label = "main-content",
-            ) { page ->
-                if (page == 4) {
-                    SettingsPage(
-                        darkMode = darkMode,
-                        onDarkModeChanged = onDarkModeChanged,
-                        folderCount = folderCount,
-                        saveFolder = saveFolder,
-                        onChooseSaveFolder = onChooseSaveFolder,
-                        onAddFolder = onAddFolder,
-                        onClearFolders = onClearFolders,
-                        onAbout = onAbout,
-                    )
-                } else {
-                    GalleryPage(
-                        title = listOf("All statuses", "Images", "Videos", "Saved")[page],
-                        media = media,
-                        columns = columns,
-                        onColumnsChanged = onColumnsChanged,
-                        onOpen = onOpen,
-                    )
-                }
+            if (page == 4) {
+                SettingsPage(
+                    darkMode = darkMode,
+                    onDarkModeChanged = onDarkModeChanged,
+                    folderCount = folderCount,
+                    saveFolder = saveFolder,
+                    onChooseSaveFolder = onChooseSaveFolder,
+                    onAddFolder = onAddFolder,
+                    onClearFolders = onClearFolders,
+                    onAbout = onAbout,
+                )
+            } else {
+                GalleryPage(
+                    title = listOf("All statuses", "Images", "Videos", "Saved")[page],
+                    media = media,
+                    columns = columns,
+                    onColumnsChanged = onColumnsChanged,
+                    onOpen = onOpen,
+                )
             }
-        }
-        CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
-            MochiTabBar(
-                selectedIndex = selectedTab,
-                onSelect = onTabSelected,
-                items = tabItems,
-                behavior = MochiTabBarDefaults.iconOnlyBehavior(),
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(horizontal = 18.dp, vertical = 10.dp),
-                backdrop = backdrop,
-            )
         }
     }
 }
@@ -530,7 +519,7 @@ private fun GalleryPage(
                             } while (event.changes.any { it.pressed })
                         }
                     },
-                contentPadding = PaddingValues(bottom = 104.dp),
+                contentPadding = MochiTabScaffoldDefaults.contentBottomPadding(),
                 horizontalArrangement = Arrangement.spacedBy(7.dp),
                 verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
@@ -589,7 +578,7 @@ private fun SettingsPage(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(bottom = 112.dp),
+            .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding().calculateBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Text("Settings", style = MochiTheme.textStyles.largeTitle)
