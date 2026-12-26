@@ -166,13 +166,11 @@ fun StatusSaverApp() {
     var selectedTab by remember { mutableIntStateOf(0) }
     var columns by remember { mutableIntStateOf(3) }
     var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
-    var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
     var refreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
-    val infoSheetState = rememberSaveableMochiSheetState()
     val navigator = rememberMochiNavigator("home")
 
     val storageSettingsLauncher = rememberLauncherForActivityResult(
@@ -282,69 +280,7 @@ fun StatusSaverApp() {
                 predictiveBack = true,
             ) { route ->
                 when (route) {
-                    "detail" -> {
-                        val active = selectedMedia
-                        if (active != null) {
-                            val visible = filteredMedia(media, selectedTab, savedUris)
-                            val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
-                            Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
-                                MediaDetailPage(
-                                    media = active,
-                                    onBack = { navigator.pop() },
-                                    onNext = { delta ->
-                                        val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
-                                        visible.getOrNull(next)?.let { selectedMedia = it }
-                                    },
-                                    onDownload = {
-                                        runCatching {
-                                            saveFolderUri?.let {
-                                                MediaActions.saveToTree(context, active, Uri.parse(it))
-                                            } ?: MediaActions.saveToGallery(context, active)
-                                        }.onSuccess {
-                                            Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
-                                        }.onFailure {
-                                            Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show()
-                                        }
-                                    },
-                                    onShare = { MediaActions.share(context, active) },
-                                    onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
-                                    onInfo = { infoSheetState.show() },
-                                    onSave = {
-                                        savedUris = if (active.uri.toString() in savedUris) {
-                                            savedUris - active.uri.toString()
-                                        } else {
-                                            savedUris + active.uri.toString()
-                                        }
-                                        prefs.edit().putStringSet("saved_media", savedUris).apply()
-                                    },
-                                    isSaved = active.uri.toString() in savedUris,
-                                )
-                            }
-                            MochiSheet(state = infoSheetState, onDismiss = {}) {
-                                Column(
-                                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
-                                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                                ) {
-                                    Text(active.name, style = MochiTheme.textStyles.titleLarge.emphasized())
-                                    Text(
-                                        DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)),
-                                        style = MochiTheme.textStyles.bodyMedium,
-                                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        formatBytes(active.size),
-                                        style = MochiTheme.textStyles.footnote,
-                                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                    Text(
-                                        active.mimeType,
-                                        style = MochiTheme.textStyles.footnote,
-                                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                                    )
-                                }
-                            }
-                        }
-                    }
+                    "detail" -> Unit
                     "about" -> AboutPage(onBack = { navigator.pop() })
                     else -> StatusHome(
                         media = filteredMedia(media, selectedTab, savedUris),
@@ -354,8 +290,7 @@ fun StatusSaverApp() {
                         columns = columns,
                         onColumnsChanged = { columns = it },
                         onOpen = { item ->
-                            selectedMedia = item
-                            navigator.push("detail", from = item.uri.toString())
+                            context.startActivity(MediaViewerActivity.intent(context, item.uri.toString()))
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
@@ -794,190 +729,6 @@ private fun AboutPage(onBack: () -> Unit) {
     }
 }
 
-@Composable
-internal fun MediaDetailPage(
-    media: StatusMedia,
-    onBack: () -> Unit,
-    onNext: (Int) -> Unit,
-    onDownload: () -> Unit,
-    onShare: () -> Unit,
-    onRepost: () -> Unit,
-    onInfo: () -> Unit,
-    onSave: () -> Unit,
-    isSaved: Boolean,
-) {
-    var drag by remember { mutableFloatStateOf(0f) }
-    val backdrop = rememberMochiBackdrop()
-    val shareSheetState = rememberSaveableMochiSheetState()
-    Box(
-        Modifier.fillMaxSize()
-            .background(Color.Black)
-            .mochiBackdropSource(backdrop)
-            .mochiSheetBackdrop(shareSheetState),
-    ) {
-        if (media.isVideo) {
-            Box(
-                Modifier.fillMaxSize(),
-            ) {
-                StatusVideoPlayer(media)
-            }
-        } else {
-            var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
-            val zoomState = rememberTransformableState { _, zoomChange, _, _ ->
-                zoom = (zoom * zoomChange).coerceIn(1f, 5f)
-            }
-            AsyncImage(
-                model = media.uri,
-                contentDescription = media.name,
-                modifier = Modifier.fillMaxSize()
-                    
-                    .graphicsLayer { scaleX = zoom; scaleY = zoom }
-                    .transformable(zoomState)
-                    .pointerInput(media.uri, zoom) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { _, amount -> if (zoom <= 1.02f) drag += amount },
-                            onDragEnd = {
-                                if (zoom <= 1.02f) {
-                                    if (drag < -70f) onNext(1)
-                                    if (drag > 70f) onNext(-1)
-                                }
-                                drag = 0f
-                            },
-                            onDragCancel = { drag = 0f },
-                        )
-                    },
-                contentScale = ContentScale.Fit,
-            )
-        }
-
-        Box(
-            Modifier.align(Alignment.TopCenter).fillMaxWidth().height(148.dp)
-                .background(Color.Black.copy(alpha = 0.22f)),
-        )
-        Box(
-            Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.dp)
-                .background(Color.Black.copy(alpha = 0.34f)),
-        )
-
-        CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
-            MochiGlassCapsule(
-                backdrop = backdrop,
-                modifier = Modifier.align(Alignment.TopStart)
-                    .statusBarsPadding()
-                    .padding(start = 16.dp, top = 10.dp),
-                material = MochiTheme.materials.controlGlass,
-            ) {
-                Row(
-                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
-                    verticalAlignment = Alignment.CenterVertically,
-                ) {
-                    MochiTooltip(text = "Back") {
-                        MochiBarIconButton(
-                            onClick = onBack,
-                            navId = "app.navigation.back",
-                            contentKey = "back",
-                        ) { MochiLucideIcon("chevron-left") }
-                    }
-                    MochiBlurText(
-                        text = media.name,
-                        modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 6.dp),
-                        style = MochiTheme.textStyles.bodyMedium.emphasized(),
-                        maxLines = 1,
-                        color = Color.White,
-                    )
-                    MochiTooltip(text = if (isSaved) "Remove from saved" else "Save") {
-                        MochiBarIconButton(
-                            onClick = onSave,
-                            navId = "media.viewer.save",
-                            contentKey = "bookmark",
-                        ) {
-                            MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
-                        }
-                    }
-                }
-            }
-
-            MochiFloatingToolbar(
-                modifier = Modifier.align(Alignment.BottomCenter)
-                    .navigationBarsPadding()
-                    .padding(bottom = 18.dp),
-            ) {
-                MochiTooltip(text = "Save to gallery") {
-                    MochiBarGroupItem(onClick = onDownload) { MochiLucideIcon("download") }
-                }
-                MochiTooltip(text = "Repost to WhatsApp") {
-                    MochiBarGroupItem(onClick = onRepost) { MochiLucideIcon("message-circle") }
-                }
-                MochiTooltip(text = "Share") {
-                    MochiBarGroupItem(onClick = { shareSheetState.show() }) { MochiLucideIcon("share-2") }
-                }
-                MochiTooltip(text = "Information") {
-                    MochiBarGroupItem(onClick = onInfo) { MochiLucideIcon("info") }
-                }
-            }
-        }
-
-        MochiShareSheet(
-            state = shareSheetState,
-            preview = MochiSharePreview(
-                title = media.name,
-                subtitle = formatBytes(media.size),
-                thumbnail = {
-                    StatusThumbnail(
-                        media = media,
-                        modifier = Modifier.size(48.dp).clip(MochiRoundedRectangle(12.dp)),
-                        contentScale = ContentScale.Crop,
-                    )
-                },
-            ),
-            targets = persistentListOf(
-                MochiShareTarget(
-                    id = "whatsapp",
-                    label = "WhatsApp",
-                    icon = { MochiLucideIcon("message-circle", tint = MochiTheme.colorScheme.onSurface) },
-                    onClick = onRepost,
-                ),
-                MochiShareTarget(
-                    id = "android-share",
-                    label = "More apps",
-                    icon = { MochiLucideIcon("share-2", tint = MochiTheme.colorScheme.onSurface) },
-                    onClick = onShare,
-                ),
-            ),
-            actions = persistentListOf(
-                MochiShareAction(
-                    id = "save",
-                    label = "Save to gallery",
-                    pinned = true,
-                    icon = { tint -> MochiLucideIcon("download", tint = tint) },
-                    onClick = onDownload,
-                ),
-                MochiShareAction(
-                    id = "repost",
-                    label = "Repost to WhatsApp",
-                    pinned = true,
-                    group = 0,
-                    icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
-                    onClick = onRepost,
-                ),
-                MochiShareAction(
-                    id = "share",
-                    label = "More sharing options",
-                    group = 1,
-                    icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
-                    onClick = onShare,
-                ),
-                MochiShareAction(
-                    id = "info",
-                    label = "Media information",
-                    group = 1,
-                    icon = { tint -> MochiLucideIcon("info", tint = tint) },
-                    onClick = onInfo,
-                ),
-            ),
-        )
-    }
-}
 
 private val videoThumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
 
