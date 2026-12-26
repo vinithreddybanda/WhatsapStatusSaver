@@ -21,8 +21,8 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
-import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
+import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
@@ -38,6 +38,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
@@ -68,7 +69,8 @@ import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiTabScaffold
-import ui.feice.mochi.navigation.MochiTabScaffoldDefaults
+import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyGridLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
@@ -412,9 +414,7 @@ private fun StatusHome(
         )
     }
 
-    LaunchedEffect(selectedTab) {
-        tabState.select(selectedTab)
-    }
+    LaunchedEffect(selectedTab) { tabState.select(selectedTab) }
 
     MochiTabScaffold(
         items = tabItems,
@@ -426,36 +426,29 @@ private fun StatusHome(
         swipeBetweenTabs = true,
         modifier = Modifier.fillMaxSize(),
     ) { page ->
-        Column(
-            Modifier.fillMaxSize()
-                .statusBarsPadding()
-                .padding(horizontal = 18.dp),
-        ) {
-            Spacer(Modifier.height(12.dp))
-            if (page == 4) {
-                SettingsPage(
-                    darkMode = darkMode,
-                    onDarkModeChanged = onDarkModeChanged,
-                    folderCount = folderCount,
-                    saveFolder = saveFolder,
-                    onChooseSaveFolder = onChooseSaveFolder,
-                    onAddFolder = onAddFolder,
-                    onClearFolders = onClearFolders,
-                    onAbout = onAbout,
-                )
-            } else {
-                GalleryPage(
-                    title = listOf("All statuses", "Images", "Videos", "Saved")[page],
-                    media = media,
-                    columns = columns,
-                    onColumnsChanged = onColumnsChanged,
-                    onOpen = onOpen,
-                )
-            }
+        if (page == 4) {
+            SettingsPage(
+                darkMode = darkMode,
+                onDarkModeChanged = onDarkModeChanged,
+                folderCount = folderCount,
+                saveFolder = saveFolder,
+                onChooseSaveFolder = onChooseSaveFolder,
+                onAddFolder = onAddFolder,
+                onClearFolders = onClearFolders,
+                onAbout = onAbout,
+            )
+        } else {
+            GalleryPage(
+                title = listOf("All statuses", "Images", "Videos", "Saved")[page],
+                media = media,
+                columns = columns,
+                onColumnsChanged = onColumnsChanged,
+                onOpen = onOpen,
+                onAddFolder = onAddFolder,
+            )
         }
     }
 }
-
 @Composable
 private fun GalleryPage(
     title: String,
@@ -463,69 +456,63 @@ private fun GalleryPage(
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
     onOpen: (StatusMedia) -> Unit,
+    onAddFolder: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize()) {
-        Row(
-            Modifier.fillMaxWidth().padding(bottom = 8.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            Text(title, style = MochiTheme.textStyles.largeTitle, modifier = Modifier.weight(1f))
-            Text(
-                media.size.toString(),
-                style = MochiTheme.textStyles.bodyMedium,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-            )
-        }
-        Spacer(Modifier.height(12.dp))
+    MochiLazyGridLargeTitleScaffold(
+        title = title,
+        columns = GridCells.Fixed(columns),
+        modifier = Modifier.fillMaxSize().pointerInput(columns) {
+            var accumulatedZoom = 1f
+            awaitEachGesture {
+                awaitFirstDown(requireUnconsumed = false)
+                do {
+                    val event = awaitPointerEvent()
+                    if (event.changes.count { it.pressed } >= 2) {
+                        accumulatedZoom *= event.calculateZoom()
+                        if (accumulatedZoom > 1.16f) {
+                            onColumnsChanged((columns - 1).coerceAtLeast(2))
+                            accumulatedZoom = 1f
+                        } else if (accumulatedZoom < 0.86f) {
+                            onColumnsChanged((columns + 1).coerceAtMost(6))
+                            accumulatedZoom = 1f
+                        }
+                        event.changes.forEach { it.consume() }
+                    }
+                } while (event.changes.any { it.pressed })
+            }
+        },
+        actions = {
+            ui.feice.mochi.basic.MochiBarIconButton(onClick = onAddFolder) {
+                MochiLucideIcon("folder-plus")
+            }
+        },
+    ) {
         if (media.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                    MochiLucideIcon(
-                        "images",
-                        modifier = Modifier.size(34.dp),
-                        tint = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
-                    Spacer(Modifier.height(14.dp))
-                    Text("No statuses found", style = MochiTheme.textStyles.titleLarge)
-                    Spacer(Modifier.height(6.dp))
-                    Text(
-                        "Choose a WhatsApp Media or .Statuses folder in Settings.",
-                        style = MochiTheme.textStyles.bodyMedium,
-                        color = MochiTheme.colorScheme.onSurfaceVariant,
-                    )
+            item(span = { GridItemSpan(maxLineSpan) }) {
+                Box(
+                    Modifier.fillMaxWidth().height(320.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                        MochiLucideIcon(
+                            "images",
+                            modifier = Modifier.size(34.dp),
+                            tint = MochiTheme.colorScheme.onSurfaceVariant,
+                        )
+                        Spacer(Modifier.height(14.dp))
+                        Text("No statuses found", style = MochiTheme.textStyles.titleLarge)
+                        Spacer(Modifier.height(6.dp))
+                        Text(
+                            "Choose a WhatsApp Media or .Statuses folder in Settings.",
+                            style = MochiTheme.textStyles.bodyMedium,
+                            color = MochiTheme.colorScheme.onSurfaceVariant,
+                        )
+                    }
                 }
             }
         } else {
-            LazyVerticalGrid(
-                columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize()
-                    .pointerInput(columns) {
-                        var accumulatedZoom = 1f
-                        awaitEachGesture {
-                            awaitFirstDown(requireUnconsumed = false)
-                            do {
-                                val event = awaitPointerEvent()
-                                if (event.changes.count { it.pressed } >= 2) {
-                                    accumulatedZoom *= event.calculateZoom()
-                                    if (accumulatedZoom > 1.16f) {
-                                        onColumnsChanged((columns - 1).coerceAtLeast(2))
-                                        accumulatedZoom = 1f
-                                    } else if (accumulatedZoom < 0.86f) {
-                                        onColumnsChanged((columns + 1).coerceAtMost(6))
-                                        accumulatedZoom = 1f
-                                    }
-                                    event.changes.forEach { it.consume() }
-                                }
-                            } while (event.changes.any { it.pressed })
-                        }
-                    },
-                contentPadding = MochiTabScaffoldDefaults.contentBottomPadding(),
-                horizontalArrangement = Arrangement.spacedBy(7.dp),
-                verticalArrangement = Arrangement.spacedBy(7.dp),
-            ) {
-                items(media, key = { it.uri.toString() }) { item ->
-                    StatusTile(item = item, onClick = { onOpen(item) })
-                }
+            items(media, key = { it.uri.toString() }) { item ->
+                StatusTile(item = item, onClick = { onOpen(item) })
             }
         }
     }
@@ -564,7 +551,6 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit) {
         }
     }
 }
-
 @Composable
 private fun SettingsPage(
     darkMode: Boolean,
@@ -576,49 +562,46 @@ private fun SettingsPage(
     onClearFolders: () -> Unit,
     onAbout: () -> Unit,
 ) {
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
-        verticalArrangement = Arrangement.spacedBy(22.dp),
-    ) {
-        Text("Settings", style = MochiTheme.textStyles.largeTitle)
-        MochiListSection {
-            MochiListRow(
-                "Dark appearance",
-                subtitle = "Use the dark iOS appearance",
-                trailing = {
-                    ui.feice.mochi.basic.MochiSwitch(
-                        checked = darkMode,
-                        onCheckedChange = onDarkModeChanged,
-                    )
-                },
-            )
+    MochiLazyCompactTitleScaffold(title = "Settings") {
+        item {
+            MochiListSection(header = "Appearance") {
+                MochiListRow(
+                    "Dark appearance",
+                    subtitle = "Use the dark iOS appearance",
+                    trailing = {
+                        ui.feice.mochi.basic.MochiSwitch(
+                            checked = darkMode,
+                            onCheckedChange = onDarkModeChanged,
+                        )
+                    },
+                )
+            }
         }
-        MochiListSection {
-            MochiListRow(
-                "Status folders",
-                subtitle = "$folderCount connected",
-                trailing = {
-                    MochiBarIconButton(onClick = onAddFolder) {
-                        MochiLucideIcon("folder-plus")
-                    }
-                },
-            )
-            MochiListRow(
-                "Save destination",
-                subtitle = saveFolder?.let { "Custom folder selected" } ?: "DCIM / Status Saver",
-                trailing = {
-                    MochiBarIconButton(onClick = onChooseSaveFolder) {
-                        MochiLucideIcon("folder")
-                    }
-                },
-            )
+        item {
+            MochiListSection(header = "Storage") {
+                MochiListRow(
+                    "Status folders",
+                    subtitle = "$folderCount connected",
+                    chevron = true,
+                    onClick = onAddFolder,
+                )
+                MochiListRow(
+                    "Save destination",
+                    subtitle = saveFolder?.let { "Custom folder selected" } ?: "DCIM / Status Saver",
+                    chevron = true,
+                    onClick = onChooseSaveFolder,
+                )
+                MochiListRow(
+                    "Reset folder access",
+                    destructive = true,
+                    onClick = onClearFolders,
+                )
+            }
         }
-        MochiButton(onClick = onClearFolders, modifier = Modifier.fillMaxWidth()) {
-            Text("Reset folder access")
-        }
-        MochiButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
-            Text("About Status Saver")
+        item {
+            MochiListSection(header = "About") {
+                MochiListRow("Status Saver", subtitle = "Version and open-source information", chevron = true, onClick = onAbout)
+            }
         }
     }
 }
