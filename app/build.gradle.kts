@@ -89,17 +89,16 @@ dependencies {
 }
 
 
-// Geist Sans is fetched at build time and bundled as an Android font resource.
-// The pinned upstream tag keeps builds reproducible; no runtime font download is used.
-val geistFontFile = layout.projectDirectory.file("src/main/res/font/geist.ttf")
-val downloadGeistFont by tasks.registering {
-    outputs.file(geistFontFile)
+// The exact static Geist Sans Bold face is bundled at build time; there is no runtime font fetch.
+val geistSansBoldFile = layout.projectDirectory.file("src/main/res/font/geist_sans_bold.ttf")
+val downloadGeistSansBold by tasks.registering {
+    outputs.file(geistSansBoldFile)
     doLast {
-        val fontFile = geistFontFile.asFile
+        val fontFile = geistSansBoldFile.asFile
         if (!fontFile.exists() || fontFile.length() == 0L) {
             fontFile.parentFile.mkdirs()
             val connection = URL(
-                "https://raw.githubusercontent.com/vercel/geist-font/v1.10.0/fonts/Geist/variable/Geist%5Bwght%5D.ttf"
+                "https://raw.githubusercontent.com/vercel/geist-font/main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf"
             ).openConnection().apply {
                 connectTimeout = 20_000
                 readTimeout = 45_000
@@ -111,5 +110,5 @@ val downloadGeistFont by tasks.registering {
     }
 }
 tasks.named("preBuild").configure {
-    dependsOn(downloadGeistFont)
+    dependsOn(downloadGeistSansBold)
 }
