@@ -38,7 +38,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.res.Font
 import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
 import com.vinithreddybanda.statussaver.data.StatusRepository
