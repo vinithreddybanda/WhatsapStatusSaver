@@ -1,10 +1,10 @@
 package com.vinithreddybanda.statussaver
 
-import android.view.ViewGroup
 import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioManager
+import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
@@ -13,21 +13,26 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.unit.dp
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.input.pointer.pointerInput
-import kotlin.math.abs
+import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.AspectRatioFrameLayout
 import androidx.media3.ui.PlayerView
+import com.vinithreddybanda.statussaver.data.StatusMedia
+import kotlin.math.abs
 import kotlinx.coroutines.delay
-import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiSlider
 import ui.feice.mochi.basic.Text
-import com.vinithreddybanda.statussaver.data.StatusMedia
+import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.MochiGlassCapsule
+import ui.feice.mochi.effect.glass.mochiBackdropSource
+import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.icons.MochiLucideIcon
+import ui.feice.mochi.theme.MochiTheme
 
 @Composable
 fun StatusVideoPlayer(media: StatusMedia) {
@@ -45,7 +50,10 @@ fun StatusVideoPlayer(media: StatusMedia) {
     var dragOriginX by remember { mutableFloatStateOf(0f) }
     var brightnessLevel by remember { mutableFloatStateOf(0.5f) }
     var volumeRemainder by remember { mutableFloatStateOf(0f) }
-    val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
+    val audio = remember(context) {
+        context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+    }
+    val backdrop = rememberMochiBackdrop()
 
     DisposableEffect(player) {
         onDispose { player.release() }
@@ -56,12 +64,21 @@ fun StatusVideoPlayer(media: StatusMedia) {
             duration = player.duration.coerceAtLeast(0L)
             position = player.currentPosition.coerceAtLeast(0L)
             playing = player.isPlaying
-            delay(250)
+            delay(200)
+        }
+    }
+
+    LaunchedEffect(controlsVisible, playing) {
+        if (controlsVisible && playing) {
+            delay(3_200)
+            controlsVisible = false
         }
     }
 
     Box(
-        Modifier.fillMaxSize().background(Color.Black)
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .mochiBackdropSource(backdrop)
             .pointerInput(player) {
                 detectTapGestures(onTap = { controlsVisible = !controlsVisible })
             }
@@ -71,7 +88,12 @@ fun StatusVideoPlayer(media: StatusMedia) {
                     onDrag = { change, amount ->
                         change.consume()
                         if (abs(amount.x) > abs(amount.y)) {
-                            if (duration > 0) player.seekTo((player.currentPosition + amount.x * 80f).toLong().coerceIn(0L, duration))
+                            if (duration > 0L) {
+                                player.seekTo(
+                                    (player.currentPosition + amount.x * 80f)
+                                        .toLong().coerceIn(0L, duration),
+                                )
+                            }
                         } else if (dragOriginX < size.width / 2f) {
                             brightnessLevel = (brightnessLevel - amount.y / 700f).coerceIn(0.02f, 1f)
                             context.findActivity()?.let { activity ->
@@ -85,7 +107,11 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             if (step != 0) {
                                 val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
                                 val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
-                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (current + step).coerceIn(0, max), 0)
+                                audio.setStreamVolume(
+                                    AudioManager.STREAM_MUSIC,
+                                    (current + step).coerceIn(0, max),
+                                    0,
+                                )
                                 volumeRemainder -= step
                             }
                         }
@@ -109,35 +135,65 @@ fun StatusVideoPlayer(media: StatusMedia) {
             },
             update = { it.player = player },
         )
+
         if (controlsVisible) {
-            Column(
-                Modifier.align(Alignment.BottomCenter).fillMaxWidth()
-                    .background(Color.Black.copy(alpha = 0.42f)).padding(horizontal = 18.dp, vertical = 14.dp),
-            ) {
-                MochiSlider(
-                    value = if (duration > 0) position.toFloat() / duration else 0f,
-                    onValueChange = { fraction ->
-                        if (duration > 0) player.seekTo((fraction * duration).toLong())
-                    },
-                    onValueChangeFinished = { position = player.currentPosition },
-                )
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    MochiButton(onClick = {
-                        if (player.isPlaying) player.pause() else player.play()
-                        playing = player.isPlaying
-                    }) {
-                        MochiLucideIcon(if (playing) "pause" else "play")
+            CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+                MochiGlassCapsule(
+                    backdrop = backdrop,
+                    modifier = Modifier.align(Alignment.BottomCenter)
+                        .navigationBarsPadding()
+                        .padding(horizontal = 18.dp, vertical = 14.dp)
+                        .fillMaxWidth(),
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 10.dp),
+                    ) {
+                        MochiSlider(
+                            value = if (duration > 0L) position.toFloat() / duration else 0f,
+                            onValueChange = { fraction ->
+                                if (duration > 0L) {
+                                    player.seekTo((fraction * duration).toLong())
+                                }
+                            },
+                            onValueChangeFinished = { position = player.currentPosition },
+                        )
+                        Row(
+                            Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            MochiBarIconButton(
+                                onClick = {
+                                    if (player.isPlaying) player.pause() else player.play()
+                                    playing = player.isPlaying
+                                    controlsVisible = true
+                                },
+                            ) {
+                                MochiLucideIcon(if (playing) "pause" else "play", tint = Color.White)
+                            }
+                            Spacer(Modifier.weight(1f))
+                            Text(
+                                "${timeLabel(position)} / ${timeLabel(duration)}",
+                                style = MochiTheme.textStyles.footnote,
+                                color = Color.White.copy(alpha = 0.82f),
+                            )
+                        }
                     }
-                    Spacer(Modifier.weight(1f))
-                    Text("${timeLabel(position)} / ${timeLabel(duration)}")
                 }
             }
-        } else {
-            MochiButton(
-                onClick = { controlsVisible = true },
-                modifier = Modifier.align(Alignment.Center),
-            ) {
-                MochiLucideIcon("play")
+        } else if (!playing) {
+            CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
+                MochiGlassCapsule(
+                    backdrop = backdrop,
+                    modifier = Modifier.align(Alignment.Center),
+                ) {
+                    MochiBarIconButton(onClick = {
+                        player.play()
+                        playing = true
+                        controlsVisible = true
+                    }) {
+                        MochiLucideIcon("play", tint = Color.White)
+                    }
+                }
             }
         }
     }
