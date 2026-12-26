@@ -301,7 +301,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             }
                             DragMode.Pending -> Unit
                         }
-                        controlsVisible = true
+                        revealControls()
                     },
                     onDragEnd = {
                         if (dragMode == DragMode.Seek) {
@@ -396,7 +396,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                                             player.seekTo(target)
                                             position = target
                                             scrubPosition = target
-                                            controlsVisible = true
+                                            revealControls()
                                         }
                                     }
                                 }
@@ -412,7 +412,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                                             if (duration > 0L) {
                                                 val delta = (dragAmount / size.width.coerceAtLeast(1)) * duration
                                                 scrubPosition = (scrubPosition + delta.toLong()).coerceIn(0L, duration)
-                                                controlsVisible = true
+                                                revealControls()
                                             }
                                         },
                                         onDragEnd = {
@@ -435,7 +435,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             MochiTooltip("Back 10 seconds") {
                                 MochiBarIconButton(onClick = {
                                     player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
-                                    controlsVisible = true
+                                    revealControls()
                                 }) {
                                     MochiLucideIcon("rewind", tint = Color.White, style = MochiIconStyle.Filled)
                                 }
@@ -444,7 +444,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             MochiTooltip(if (isPlaying) "Pause" else "Play") {
                                 MochiBarIconButton(onClick = {
                                     if (player.isPlaying) player.pause() else player.play()
-                                    controlsVisible = true
+                                    revealControls()
                                 }) {
                                     MochiLucideIcon(
                                         if (isPlaying) "pause" else "play",
@@ -457,7 +457,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             MochiTooltip("Forward 10 seconds") {
                                 MochiBarIconButton(onClick = {
                                     player.seekTo((player.currentPosition + 10_000L).coerceAtMost(duration))
-                                    controlsVisible = true
+                                    revealControls()
                                 }) {
                                     MochiLucideIcon("fast-forward", tint = Color.White, style = MochiIconStyle.Filled)
                                 }
@@ -485,7 +485,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
                 onClick = {
                     if (player.playbackState == Player.STATE_ENDED) player.seekTo(0L)
                     player.play()
-                    controlsVisible = true
+                    revealControls()
                 },
                 modifier = Modifier.align(Alignment.Center),
             ) {
