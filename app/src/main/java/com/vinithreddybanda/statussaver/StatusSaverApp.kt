@@ -77,8 +77,8 @@ import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.mochiSheetBackdrop
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
-import ui.feice.mochi.effect.glass.MochiGlass
-import ui.feice.mochi.effect.glass.MochiGlassStyle
+import ui.feice.mochi.theme.MochiGlass
+import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
@@ -155,10 +155,11 @@ private fun geistTextStyles(): MochiTextStyles {
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
+    val systemDark = isSystemInDarkTheme()
     var folders by remember {
         mutableStateOf(prefs.getStringSet(FOLDERS, emptySet())?.toSet() ?: emptySet())
     }
-    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", isSystemInDarkTheme())) }
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", systemDark)) }
     var followSystem by remember { mutableStateOf(!prefs.contains("dark_mode")) }
     var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
     var hasStorageAccess by remember { mutableStateOf(checkStorageAccess(context)) }
