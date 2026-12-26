@@ -83,7 +83,6 @@ dependencies {
     implementation("io.github.feice11:mochi-ios:0.7.0")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
-    implementation("androidx.documentfile:documentfile:1.1.0")
     implementation("androidx.media3:media3-exoplayer:1.9.0")
     implementation("androidx.media3:media3-ui:1.9.0")
 }
