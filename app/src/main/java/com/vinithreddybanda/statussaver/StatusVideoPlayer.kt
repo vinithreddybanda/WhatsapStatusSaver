@@ -360,8 +360,6 @@ fun StatusVideoPlayer(media: StatusMedia) {
                                         },
                                     )
                                 },
-                            color = Color.White,
-                            trackColor = Color.White.copy(alpha = 0.24f),
                         )
                         Row(
                             Modifier.fillMaxWidth(),
