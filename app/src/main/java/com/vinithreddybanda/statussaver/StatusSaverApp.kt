@@ -258,10 +258,12 @@ fun StatusSaverApp() {
             onDispose { }
         } else {
             val watcher = repository.watch {
-                refreshJob?.cancel()
-                refreshJob = scope.launch {
-                    kotlinx.coroutines.delay(280)
-                    media = repository.scan()
+                scope.launch {
+                    refreshJob?.cancel()
+                    refreshJob = launch {
+                        kotlinx.coroutines.delay(280)
+                        media = repository.scan()
+                    }
                 }
             }
             onDispose { watcher.close() }
