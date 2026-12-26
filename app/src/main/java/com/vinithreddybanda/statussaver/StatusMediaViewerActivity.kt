@@ -21,12 +21,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
-import com.vinithreddybanda.statussaver.data.StatusRepository
-import java.io.File
 import java.text.DateFormat
 import java.util.Date
-import kotlinx.coroutines.Dispatchers
-import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiSheet
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
@@ -53,7 +49,6 @@ class StatusMediaViewerActivity : ComponentActivity() {
             finish()
             return
         }
-        val requestedUris = intent.getStringArrayListExtra(EXTRA_QUEUE).orEmpty()
 
         setContent {
             val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
@@ -85,15 +80,7 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 }
                 val infoSheet = rememberSaveableMochiSheetState()
 
-                LaunchedEffect(requestedUris) {
-                    val scanned = withContext(Dispatchers.IO) { StatusRepository().scan() }
-                    val byUri = scanned.associateBy { it.uri.toString() }
-                    val ordered = requestedUris.mapNotNull(byUri::get)
-                    queue = if (ordered.isEmpty()) listOf(initial) else ordered
-                    if (queue.none { it.uri == initial.uri }) {
-                        queue = listOf(initial) + queue
-                    }
-                }
+                queue = remember { mediaQueueFromIntent(intent, initial) }
 
                 val currentIndex = queue.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
                 MediaDetailPage(
@@ -164,7 +151,11 @@ class StatusMediaViewerActivity : ComponentActivity() {
         private const val EXTRA_MIME = "status.viewer.mime"
         private const val EXTRA_MODIFIED = "status.viewer.modified"
         private const val EXTRA_SIZE = "status.viewer.size"
-        private const val EXTRA_QUEUE = "status.viewer.queue"
+        private const val EXTRA_QUEUE_URIS = "status.viewer.queue.uris"
+        private const val EXTRA_QUEUE_NAMES = "status.viewer.queue.names"
+        private const val EXTRA_QUEUE_MIMES = "status.viewer.queue.mimes"
+        private const val EXTRA_QUEUE_MODIFIED = "status.viewer.queue.modified"
+        private const val EXTRA_QUEUE_SIZES = "status.viewer.queue.sizes"
 
         fun intent(context: Context, media: StatusMedia, queue: List<StatusMedia>): Intent =
             Intent(context, StatusMediaViewerActivity::class.java).apply {
@@ -173,22 +164,37 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 putExtra(EXTRA_MIME, media.mimeType)
                 putExtra(EXTRA_MODIFIED, media.modifiedAt)
                 putExtra(EXTRA_SIZE, media.size)
-                putStringArrayListExtra(EXTRA_QUEUE, ArrayList(queue.map { it.uri.toString() }))
+                putStringArrayListExtra(EXTRA_QUEUE_URIS, ArrayList(queue.map { it.uri.toString() }))
+                putStringArrayListExtra(EXTRA_QUEUE_NAMES, ArrayList(queue.map { it.name }))
+                putStringArrayListExtra(EXTRA_QUEUE_MIMES, ArrayList(queue.map { it.mimeType }))
+                putExtra(EXTRA_QUEUE_MODIFIED, queue.map { it.modifiedAt }.toLongArray())
+                putExtra(EXTRA_QUEUE_SIZES, queue.map { it.size }.toLongArray())
             }
 
         private fun mediaFromIntent(intent: Intent): StatusMedia? {
             val uri = intent.getStringExtra(EXTRA_URI)?.let(Uri::parse) ?: return null
-            val path = uri.path ?: return null
-            val file = File(path)
-            val name = intent.getStringExtra(EXTRA_NAME) ?: file.name
-            val mime = intent.getStringExtra(EXTRA_MIME) ?: mimeFor(name)
+            val name = intent.getStringExtra(EXTRA_NAME) ?: uri.lastPathSegment ?: "Media"
             return StatusMedia(
                 uri = uri,
                 name = name,
-                mimeType = mime,
-                modifiedAt = intent.getLongExtra(EXTRA_MODIFIED, file.lastModified()),
-                size = intent.getLongExtra(EXTRA_SIZE, file.length()),
+                mimeType = intent.getStringExtra(EXTRA_MIME) ?: mimeFor(name),
+                modifiedAt = intent.getLongExtra(EXTRA_MODIFIED, 0L),
+                size = intent.getLongExtra(EXTRA_SIZE, 0L),
             )
+        }
+
+        private fun mediaQueueFromIntent(intent: Intent, initial: StatusMedia): List<StatusMedia> {
+            val uris = intent.getStringArrayListExtra(EXTRA_QUEUE_URIS).orEmpty()
+            val names = intent.getStringArrayListExtra(EXTRA_QUEUE_NAMES).orEmpty()
+            val mimes = intent.getStringArrayListExtra(EXTRA_QUEUE_MIMES).orEmpty()
+            val modified = intent.getLongArrayExtra(EXTRA_QUEUE_MODIFIED) ?: longArrayOf()
+            val sizes = intent.getLongArrayExtra(EXTRA_QUEUE_SIZES) ?: longArrayOf()
+            val items = uris.mapIndexedNotNull { index, raw ->
+                val uri = Uri.parse(raw)
+                val name = names.getOrNull(index) ?: uri.lastPathSegment ?: "Media"
+                StatusMedia(uri, name, mimes.getOrNull(index) ?: mimeFor(name), modified.getOrElse(index) { 0L }, sizes.getOrElse(index) { 0L })
+            }
+            return if (items.any { it.uri == initial.uri }) items else listOf(initial) + items
         }
 
         private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
