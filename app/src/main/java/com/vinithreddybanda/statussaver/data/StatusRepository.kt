@@ -63,7 +63,7 @@ class StatusRepository {
                     runCatching {
                         object : FileObserver(target.absolutePath, mask) {
                             override fun onEvent(event: Int, path: String?) {
-                                if (event and mask != 0) onChanged()
+                                if ((event and mask) != 0) onChanged()
                             }
                         }.also {
                             it.startWatching()
