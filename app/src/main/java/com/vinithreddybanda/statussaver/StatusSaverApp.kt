@@ -287,7 +287,7 @@ fun StatusSaverApp() {
                         if (active != null) {
                             val visible = filteredMedia(media, selectedTab, savedUris)
                             val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
-                                                        Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
+                            Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
                                 MediaDetailPage(
                                     media = active,
                                     onBack = { navigator.pop() },
