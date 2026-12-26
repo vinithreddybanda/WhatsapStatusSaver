@@ -193,7 +193,11 @@ fun StatusSaverApp() {
             try {
                 storageSettingsLauncher.launch(intent)
             } catch (_: Exception) {
-                storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                try {
+                    storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+                } catch (_: Exception) {
+                    Toast.makeText(context, "Open app settings to allow file access", Toast.LENGTH_LONG).show()
+                }
             }
         } else {
             legacyStorageLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
@@ -232,7 +236,7 @@ fun StatusSaverApp() {
         }
     }
 
-    LaunchedEffect(folders) {
+    LaunchedEffect(folders, hasStorageAccess) {
         media = withContext(Dispatchers.IO) {
             StatusRepository(context).scan(folders)
         }
