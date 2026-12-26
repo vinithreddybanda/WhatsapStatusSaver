@@ -58,7 +58,7 @@ class MediaViewerActivity : ComponentActivity() {
         window.statusBarColor = Color.BLACK
         window.navigationBarColor = Color.BLACK
         WindowCompat.setDecorFitsSystemWindows(window, false)
-        setImmersive(true)
+        configureImmersiveMode(true)
 
         val root = FrameLayout(this).apply { setBackgroundColor(Color.BLACK) }
         pager = ViewPager2(this).apply {
@@ -188,7 +188,7 @@ class MediaViewerActivity : ComponentActivity() {
     }
 
 
-    private fun setImmersive(hide: Boolean) {
+    private fun configureImmersiveMode(hide: Boolean) {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
         controller.systemBarsBehavior =
             WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
