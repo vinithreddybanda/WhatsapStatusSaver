@@ -38,6 +38,7 @@ import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.mochiSheetBackdrop
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiSlider
@@ -126,6 +127,7 @@ fun StatusSaverApp() {
                         if (active != null) {
                             val visible = filteredMedia(media, selectedTab, savedUris)
                             val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
+                            Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
                             MediaDetailPage(
                                 media = active,
                                 onBack = { navigator.pop() },
@@ -156,6 +158,7 @@ fun StatusSaverApp() {
                                 },
                                 isSaved = active.uri.toString() in savedUris,
                             )
+                            }
                             MochiSheet(
                                 state = infoSheetState,
                                 onDismiss = { },
