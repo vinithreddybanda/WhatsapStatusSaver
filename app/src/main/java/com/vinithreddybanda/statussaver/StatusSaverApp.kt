@@ -127,7 +127,7 @@ private const val PREFS = "status_saver"
 
 private val GeistSansBold = FontFamily(Font(R.font.geist_sans_bold, weight = FontWeight.Bold))
 
-private fun geistTextStyles(): MochiTextStyles {
+internal fun geistTextStyles(): MochiTextStyles {
     val base = defaultTextStyles()
     fun TextStyle.geist() = copy(fontFamily = GeistSansBold, fontWeight = FontWeight.Bold)
     return base.copy(
@@ -367,10 +367,8 @@ fun StatusSaverApp() {
                         columns = columns,
                         onColumnsChanged = { columns = it },
                         onOpen = { item ->
-                            if (navigator.current != "detail") {
-                                selectedMedia = item
-                                navigator.push("detail", MochiPageTransition.IosZoom)
-                            }
+                            val queue = filteredMedia(media, selectedTab, savedUris)
+                            context.startActivity(StatusMediaViewerActivity.intent(context, item, queue))
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
@@ -801,7 +799,7 @@ private fun AboutPage(onBack: () -> Unit) {
 }
 
 @Composable
-private fun MediaDetailPage(
+internal fun MediaDetailPage(
     media: StatusMedia,
     onBack: () -> Unit,
     onNext: (Int) -> Unit,
