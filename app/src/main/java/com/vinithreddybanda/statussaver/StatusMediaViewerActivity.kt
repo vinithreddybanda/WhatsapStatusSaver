@@ -69,7 +69,7 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 textStyles = geistTextStyles(),
             ) {
                 var active by remember { mutableStateOf(initial) }
-                var queue by remember { mutableStateOf(listOf(initial)) }
+                val queue = remember { mediaQueueFromIntent(intent, initial) }
                 val preferences = remember {
                     getSharedPreferences("status_saver", Context.MODE_PRIVATE)
                 }
@@ -80,7 +80,6 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 }
                 val infoSheet = rememberSaveableMochiSheetState()
 
-                queue = remember { mediaQueueFromIntent(intent, initial) }
 
                 val currentIndex = queue.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
                 MediaDetailPage(
