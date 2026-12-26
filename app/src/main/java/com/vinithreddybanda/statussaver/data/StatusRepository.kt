@@ -58,16 +58,17 @@ class StatusRepository(context: Context) {
 
         statusDirectories.forEach { directory ->
             val targets = listOfNotNull(directory, directory.parentFile).distinct()
-            targets.forEach { target ->
-                if (!target.isDirectory) return@forEach
-                runCatching {
-                    object : FileObserver(target, mask) {
-                        override fun onEvent(event: Int, path: String?) {
-                            if (event and mask != 0) onChanged()
+            targets.forEach targetLoop@{ target ->
+                if (target.isDirectory) {
+                    runCatching {
+                        object : FileObserver(target.absolutePath, mask) {
+                            override fun onEvent(event: Int, path: String?) {
+                                if (event and mask != 0) onChanged()
+                            }
+                        }.also {
+                            it.startWatching()
+                            observers += it
                         }
-                    }.also {
-                        it.startWatching()
-                        observers += it
                     }
                 }
             }
