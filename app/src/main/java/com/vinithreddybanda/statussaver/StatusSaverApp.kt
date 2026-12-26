@@ -648,6 +648,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
     }
     MochiContextMenu(
         items = menuItems,
+        modifier = modifier,
         shape = MochiRoundedRectangle(16.dp),
         cornerRadius = 16.dp,
         previewCornerRadius = 24.dp,
@@ -666,7 +667,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
         },
     ) {
         Box(
-            modifier.fillMaxWidth()
+            Modifier.fillMaxWidth()
                 .aspectRatio(0.78f)
                 .mochiNavSource(
                     key = sourceKey,
