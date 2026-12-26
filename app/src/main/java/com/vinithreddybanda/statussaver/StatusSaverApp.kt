@@ -768,6 +768,7 @@ private fun MediaDetailPage(
 ) {
     var drag by remember { mutableFloatStateOf(0f) }
     val backdrop = rememberMochiBackdrop()
+    val shareSheetState = rememberSaveableMochiSheetState()
     Box(
         Modifier.fillMaxSize()
             .background(Color.Black)
@@ -823,7 +824,9 @@ private fun MediaDetailPage(
                     Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MochiBarIconButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
+                    MochiTooltip(text = "Back") {
+                        MochiBarIconButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
+                    }
                     Text(
                         media.name,
                         modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 6.dp),
@@ -832,8 +835,10 @@ private fun MediaDetailPage(
                         overflow = TextOverflow.Ellipsis,
                         color = Color.White,
                     )
-                    MochiBarIconButton(onClick = onSave) {
-                        MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
+                    MochiTooltip(text = if (isSaved) "Remove from saved" else "Save") {
+                        MochiBarIconButton(onClick = onSave) {
+                            MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
+                        }
                     }
                 }
             }
@@ -864,20 +869,71 @@ private fun MediaDetailPage(
                         )
                     }
                 }
-                MochiGlassCapsule(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterHorizontally)) {
-                    Row(
-                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
-                        horizontalArrangement = Arrangement.spacedBy(4.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        MochiBarIconButton(onClick = onDownload) { MochiLucideIcon("download") }
-                        MochiBarIconButton(onClick = onRepost) { MochiLucideIcon("message-circle") }
-                        MochiBarIconButton(onClick = onShare) { MochiLucideIcon("share-2") }
-                        MochiBarIconButton(onClick = onInfo) { MochiLucideIcon("info") }
+                MochiFloatingToolbar(
+                    modifier = Modifier.align(Alignment.CenterHorizontally),
+                ) {
+                    MochiTooltip(text = "Save to gallery") {
+                        MochiBarGroupItem(onClick = onDownload) { MochiLucideIcon("download") }
+                    }
+                    MochiTooltip(text = "Repost to WhatsApp") {
+                        MochiBarGroupItem(onClick = onRepost) { MochiLucideIcon("message-circle") }
+                    }
+                    MochiTooltip(text = "Share") {
+                        MochiBarGroupItem(onClick = { shareSheetState.show() }) { MochiLucideIcon("share-2") }
+                    }
+                    MochiTooltip(text = "Information") {
+                        MochiBarGroupItem(onClick = onInfo) { MochiLucideIcon("info") }
                     }
                 }
             }
         }
+
+        MochiShareSheet(
+            state = shareSheetState,
+            preview = MochiSharePreview(
+                title = media.name,
+                subtitle = formatBytes(media.size) + " · " + media.mimeType,
+                thumbnail = {
+                    AsyncImage(
+                        model = media.uri,
+                        contentDescription = media.name,
+                        modifier = Modifier.size(48.dp).clip(MochiRoundedRectangle(12.dp)),
+                        contentScale = ContentScale.Crop,
+                    )
+                },
+            ),
+            actions = persistentListOf(
+                MochiShareAction(
+                    id = "save",
+                    label = "Save to gallery",
+                    pinned = true,
+                    icon = { tint -> MochiLucideIcon("download", tint = tint) },
+                    onClick = onDownload,
+                ),
+                MochiShareAction(
+                    id = "repost",
+                    label = "Repost to WhatsApp",
+                    pinned = true,
+                    group = 0,
+                    icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
+                    onClick = onRepost,
+                ),
+                MochiShareAction(
+                    id = "share",
+                    label = "More sharing options",
+                    group = 1,
+                    icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                    onClick = onShare,
+                ),
+                MochiShareAction(
+                    id = "info",
+                    label = "Media information",
+                    group = 1,
+                    icon = { tint -> MochiLucideIcon("info", tint = tint) },
+                    onClick = onInfo,
+                ),
+            ),
+        )
     }
 }
 
