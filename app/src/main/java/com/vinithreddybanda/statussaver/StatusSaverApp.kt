@@ -261,7 +261,7 @@ fun StatusSaverApp() {
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
         when (onboardingPage) {
-            0 -> WelcomePage(onContinue = { requestStorageAccess() })
+            0 -> WelcomePage(onContinue = { onboardingPage = 1 })
             1 -> AccessPage(onChooseFolder = { requestStorageAccess() })
             else -> MochiNavHost(
                 navigator = navigator,
@@ -440,10 +440,10 @@ private fun WelcomePage(onContinue: () -> Unit) {
 
 @Composable
 private fun AccessPage(onChooseFolder: () -> Unit) {
-    MochiLazyLargeTitleScaffold(title = "Connect folders") {
+    MochiLazyLargeTitleScaffold(title = "Storage access") {
         item {
             Text(
-                "Choose the WhatsApp Media folder that contains .Statuses. Access stays on this device and can be changed later.",
+                "Allow access to shared storage so Status Saver can find WhatsApp and WhatsApp Business status media in their standard folders. Android will show its system permission screen.",
                 style = MochiTheme.textStyles.bodyLarge,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
@@ -473,7 +473,7 @@ private fun AccessPage(onChooseFolder: () -> Unit) {
                 modifier = Modifier.fillMaxWidth(),
                 minHeight = 54.dp,
             ) {
-                Text("Choose status folder")
+                Text("Grant storage access")
             }
         }
     }
