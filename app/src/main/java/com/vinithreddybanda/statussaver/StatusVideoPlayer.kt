@@ -52,7 +52,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 private enum class DragMode { Pending, Seek, Brightness, Volume }
 
-@UnstableApi
+@androidx.annotation.OptIn(markerClass = [UnstableApi::class])
 @Composable
 fun StatusVideoPlayer(media: StatusMedia) {
     val context = LocalContext.current
