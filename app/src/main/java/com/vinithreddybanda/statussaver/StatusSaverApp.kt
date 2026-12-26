@@ -169,6 +169,12 @@ fun StatusSaverApp() {
     var hasStorageAccess by remember { mutableStateOf(checkStorageAccess(context)) }
     var onboardingPage by remember { mutableIntStateOf(if (hasStorageAccess) 2 else 0) }
 
+    var selectedTab by remember { mutableIntStateOf(0) }
+    var columns by remember { mutableIntStateOf(3) }
+    var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
+    var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
+    var refreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
+
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
@@ -180,11 +186,6 @@ fun StatusSaverApp() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var selectedTab by remember { mutableIntStateOf(0) }
-    var columns by remember { mutableIntStateOf(3) }
-    var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
-    var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
-    var refreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var selectedSourceKey by remember { mutableStateOf<String?>(null) }
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
