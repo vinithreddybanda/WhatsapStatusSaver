@@ -12,6 +12,8 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
+import androidx.compose.foundation.gestures.rememberTransformableState
+import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -472,10 +474,13 @@ private fun MediaDetailPage(
                 StatusVideoPlayer(media)
             } else {
                 var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
+                val zoomState = rememberTransformableState { zoomChange, _, _ ->
+                    zoom = (zoom * zoomChange).coerceIn(1f, 5f)
+                }
                 AsyncImage(
                     model = media.uri,
                     contentDescription = media.name,
-                    modifier = Modifier.fillMaxSize().graphicsLayerCompat(zoom),
+                    modifier = Modifier.fillMaxSize().graphicsLayerCompat(zoom).transformable(zoomState),
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 )
             }
