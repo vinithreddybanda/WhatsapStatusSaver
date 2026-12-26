@@ -561,7 +561,7 @@ private fun GalleryPage(
     onRefresh: suspend () -> Unit,
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
-    onOpen: (StatusMedia, String) -> Unit,
+    onOpen: (StatusMedia) -> Unit,
 ) {
     val currentColumns by rememberUpdatedState(columns)
     val rows = remember(media, columns) { media.chunked(columns) }
