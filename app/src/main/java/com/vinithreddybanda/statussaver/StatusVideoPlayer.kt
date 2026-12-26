@@ -1,13 +1,21 @@
 package com.vinithreddybanda.statussaver
 
 import android.view.ViewGroup
+import android.app.Activity
+import android.content.Context
+import android.content.ContextWrapper
+import android.media.AudioManager
 import androidx.compose.foundation.background
+import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.input.pointer.pointerInput
+import kotlin.math.abs
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.media3.common.MediaItem
 import androidx.media3.exoplayer.ExoPlayer
@@ -33,6 +41,10 @@ fun StatusVideoPlayer(media: StatusMedia) {
     var duration by remember(media.uri) { mutableLongStateOf(0L) }
     var position by remember(media.uri) { mutableLongStateOf(0L) }
     var controlsVisible by remember { mutableStateOf(true) }
+    var dragOriginX by remember { mutableFloatStateOf(0f) }
+    var brightnessLevel by remember { mutableFloatStateOf(0.5f) }
+    var volumeRemainder by remember { mutableFloatStateOf(0f) }
+    val audio = remember(context) { context.getSystemService(Context.AUDIO_SERVICE) as AudioManager }
 
     DisposableEffect(player) {
         onDispose { player.release() }
@@ -47,7 +59,40 @@ fun StatusVideoPlayer(media: StatusMedia) {
         }
     }
 
-    Box(Modifier.fillMaxSize().background(Color.Black)) {
+    Box(
+        Modifier.fillMaxSize().background(Color.Black)
+            .pointerInput(player) {
+                detectTapGestures(onTap = { controlsVisible = !controlsVisible })
+            }
+            .pointerInput(player) {
+                detectDragGestures(
+                    onDragStart = { dragOriginX = it.x; volumeRemainder = 0f },
+                    onDrag = { change, amount ->
+                        change.consume()
+                        if (abs(amount.x) > abs(amount.y)) {
+                            if (duration > 0) player.seekTo((player.currentPosition + amount.x * 80f).toLong().coerceIn(0L, duration))
+                        } else if (dragOriginX < size.width / 2f) {
+                            brightnessLevel = (brightnessLevel - amount.y / 700f).coerceIn(0.02f, 1f)
+                            context.findActivity()?.let { activity ->
+                                activity.window.attributes = activity.window.attributes.apply {
+                                    screenBrightness = brightnessLevel
+                                }
+                            }
+                        } else {
+                            volumeRemainder += -amount.y / 55f
+                            val step = volumeRemainder.toInt()
+                            if (step != 0) {
+                                val max = audio.getStreamMaxVolume(AudioManager.STREAM_MUSIC)
+                                val current = audio.getStreamVolume(AudioManager.STREAM_MUSIC)
+                                audio.setStreamVolume(AudioManager.STREAM_MUSIC, (current + step).coerceIn(0, max), 0)
+                                volumeRemainder -= step
+                            }
+                        }
+                        controlsVisible = true
+                    },
+                )
+            },
+    ) {
         AndroidView(
             modifier = Modifier.fillMaxSize(),
             factory = {
@@ -100,4 +145,13 @@ fun StatusVideoPlayer(media: StatusMedia) {
 private fun timeLabel(ms: Long): String {
     val seconds = (ms / 1000).coerceAtLeast(0)
     return "%d:%02d".format(seconds / 60, seconds % 60)
+}
+
+private fun Context.findActivity(): Activity? {
+    var current = this
+    while (current is ContextWrapper) {
+        if (current is Activity) return current
+        current = current.baseContext
+    }
+    return null
 }
