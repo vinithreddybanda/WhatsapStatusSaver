@@ -1070,7 +1070,7 @@ private fun StatusThumbnail(
                                     (it.width * scale).roundToInt().coerceAtLeast(1),
                                     (it.height * scale).roundToInt().coerceAtLeast(1),
                                     true,
-                                )
+                                ).also { resized -> if (resized !== it) it.recycle() }
                             }
                         }
                         scaled?.also { StatusThumbnailMemory.put(cacheKey, it) }
