@@ -29,6 +29,7 @@ import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import coil.ImageLoader
 import coil.request.ImageRequest
+import coil.request.Disposable
 import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
 import com.vinithreddybanda.statussaver.data.StatusRepository
@@ -112,7 +113,8 @@ class MediaViewerActivity : ComponentActivity() {
         bottom.addView(textAction("Share") { shareCurrent() })
         root.addView(bottom, FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM))
 
-        root.setOnClickListener { toggleControls() }
+        pager.setOnClickListener { toggleControls() }
+        playerView.setOnClickListener { toggleControls() }
         setContentView(root)
 
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -287,25 +289,30 @@ class MediaViewerActivity : ComponentActivity() {
         }
 
         override fun onBindViewHolder(holder: MediaPageHolder, position: Int) {
-            val item = data[position]
+            holder.request?.dispose()
+            holder.request = null
             holder.image.setImageDrawable(null)
+            val item = data[position]
             if (!item.isVideo) {
                 val request = ImageRequest.Builder(holder.image.context)
                     .data(item.uri)
                     .target(holder.image)
                     .crossfade(false)
                     .build()
-                loader.enqueue(request)
+                holder.request = loader.enqueue(request)
             }
         }
 
         override fun onViewRecycled(holder: MediaPageHolder) {
-            loader.shutdown() // adapter is recreated only for this Activity; clear requests below
+            holder.request?.dispose()
+            holder.request = null
             holder.image.setImageDrawable(null)
         }
     }
 
-    private class MediaPageHolder(val image: ImageView) : RecyclerView.ViewHolder(image)
+    private class MediaPageHolder(val image: ImageView) : RecyclerView.ViewHolder(image) {
+        var request: Disposable? = null
+    }
 
     companion object {
         private const val EXTRA_MEDIA_URI = "media_uri"
