@@ -375,7 +375,7 @@ fun StatusSaverApp() {
                             navigator.push("detail", MochiPageTransition.IosZoom, from = sourceKey)
                         },
                         onAddFolder = { folderPicker.launch(null) },
-                        darkMode = darkMode,
+                        darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
                         onFollowSystemChanged = {
                             followSystem = it
