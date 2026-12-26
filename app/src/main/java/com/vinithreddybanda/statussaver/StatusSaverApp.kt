@@ -587,8 +587,10 @@ private fun GalleryPage(
             }
         },
         actions = {
-            ui.feice.mochi.basic.MochiBarIconButton(onClick = onAddFolder) {
-                MochiLucideIcon("folder-plus")
+            MochiTooltip(text = "Add status folder") {
+                ui.feice.mochi.basic.MochiBarIconButton(onClick = onAddFolder) {
+                    MochiLucideIcon("folder-plus")
+                }
             }
         },
         onRefresh = onRefresh,
