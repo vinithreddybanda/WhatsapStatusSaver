@@ -111,8 +111,6 @@ import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
-import ui.feice.mochi.navigation.mochiNavSource
-import ui.feice.mochi.navigation.mochiNavSharedElement
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
@@ -187,7 +185,6 @@ fun StatusSaverApp() {
         lifecycleOwner.lifecycle.addObserver(observer)
         onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
     }
-    var selectedSourceKey by remember { mutableStateOf<String?>(null) }
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
@@ -308,12 +305,9 @@ fun StatusSaverApp() {
                         if (active != null) {
                             val visible = filteredMedia(media, selectedTab, savedUris)
                             val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
-                            val sourceKey = selectedSourceKey ?: "detail:${active.uri}"
-                            val coverKey = "$sourceKey:cover"
-                            Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
+                                                        Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
                                 MediaDetailPage(
                                     media = active,
-                                    coverKey = coverKey,
                                     onBack = { navigator.pop() },
                                     onNext = { delta ->
                                         val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
@@ -372,10 +366,11 @@ fun StatusSaverApp() {
                         onTabSelected = { selectedTab = it },
                         columns = columns,
                         onColumnsChanged = { columns = it },
-                        onOpen = { item, sourceKey ->
-                            selectedMedia = item
-                            selectedSourceKey = sourceKey
-                            navigator.push("detail", MochiPageTransition.IosZoom, from = sourceKey)
+                        onOpen = { item ->
+                            if (navigator.current != "detail") {
+                                selectedMedia = item
+                                navigator.push("detail", MochiPageTransition.IosZoom)
+                            }
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
@@ -501,7 +496,7 @@ private fun StatusHome(
     onTabSelected: (Int) -> Unit,
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
-    onOpen: (StatusMedia, String) -> Unit,
+    onOpen: (StatusMedia) -> Unit,
     darkMode: Boolean,
     followSystem: Boolean,
     onFollowSystemChanged: (Boolean) -> Unit,
@@ -632,11 +627,9 @@ private fun GalleryPage(
                     horizontalArrangement = Arrangement.spacedBy(3.dp),
                 ) {
                     row.forEach { item ->
-                        val sourceKey = "${title}:${item.uri}"
                         StatusTile(
                             item = item,
-                            sourceKey = sourceKey,
-                            onClick = { onOpen(item, sourceKey) },
+                            onClick = { onOpen(item) },
                             modifier = Modifier.weight(1f),
                         )
                     }
@@ -650,9 +643,8 @@ private fun GalleryPage(
 }
 
 @Composable
-private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
+private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val coverKey = "$sourceKey:cover"
     val tileShape = MochiRoundedRectangle(16.dp)
     val menuItems = remember(item) {
         persistentListOf(
@@ -697,11 +689,6 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
             Modifier.fillMaxWidth()
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f))
                 .aspectRatio(0.78f)
-                .mochiNavSource(
-                    key = sourceKey,
-                    cornerRadius = 16.dp,
-                    color = MochiTheme.colorScheme.surfaceVariant,
-                )
                 .mochiPressDeform()
                 .clip(tileShape)
                 .background(MochiTheme.colorScheme.surfaceVariant)
@@ -710,7 +697,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
         ) {
             StatusThumbnail(
                 media = item,
-                modifier = Modifier.fillMaxSize().mochiNavSharedElement(coverKey, shape = tileShape),
+                modifier = Modifier.fillMaxSize(),
                 contentScale = ContentScale.Crop,
             )
             if (item.isVideo) {
@@ -816,7 +803,6 @@ private fun AboutPage(onBack: () -> Unit) {
 @Composable
 private fun MediaDetailPage(
     media: StatusMedia,
-    coverKey: String,
     onBack: () -> Unit,
     onNext: (Int) -> Unit,
     onDownload: () -> Unit,
@@ -837,10 +823,7 @@ private fun MediaDetailPage(
     ) {
         if (media.isVideo) {
             Box(
-                Modifier.fillMaxSize().mochiNavSharedElement(
-                    coverKey,
-                    shape = MochiRoundedRectangle(16.dp),
-                ),
+                Modifier.fillMaxSize(),
             ) {
                 StatusVideoPlayer(media)
             }
@@ -853,7 +836,7 @@ private fun MediaDetailPage(
                 model = media.uri,
                 contentDescription = media.name,
                 modifier = Modifier.fillMaxSize()
-                    .mochiNavSharedElement(coverKey, shape = MochiRoundedRectangle(16.dp))
+                    
                     .graphicsLayer { scaleX = zoom; scaleY = zoom }
                     .transformable(zoomState)
                     .pointerInput(media.uri, zoom) {
