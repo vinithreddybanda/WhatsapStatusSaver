@@ -12,6 +12,7 @@ import android.os.Build
 import android.os.Environment
 import android.provider.Settings
 import android.widget.Toast
+import androidx.media3.common.util.UnstableApi
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -150,6 +151,7 @@ internal fun geistTextStyles(): MochiTextStyles {
     )
 }
 
+@UnstableApi
 @Composable
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
