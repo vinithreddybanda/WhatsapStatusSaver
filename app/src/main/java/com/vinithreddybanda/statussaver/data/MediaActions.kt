@@ -1,0 +1,65 @@
+package com.vinithreddybanda.statussaver.data
+
+import android.content.ContentValues
+import android.content.Context
+import android.content.Intent
+import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.MediaStore
+
+object MediaActions {
+    fun share(context: Context, media: StatusMedia, whatsappOnly: Boolean = false) {
+        val intent = Intent(Intent.ACTION_SEND).apply {
+            type = media.mimeType
+            putExtra(Intent.EXTRA_STREAM, media.uri)
+            clipData = android.content.ClipData.newUri(context.contentResolver, media.name, media.uri)
+            addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            if (whatsappOnly) setPackage("com.whatsapp")
+        }
+        try {
+            context.startActivity(if (whatsappOnly) intent else Intent.createChooser(intent, "Share status"))
+        } catch (_: Exception) {
+            if (whatsappOnly) {
+                val business = Intent(intent).setPackage("com.whatsapp.w4b")
+                try {
+                    context.startActivity(business)
+                } catch (_: Exception) {
+                    context.startActivity(Intent.createChooser(Intent(intent).apply { setPackage(null) }, "Share status"))
+                }
+            }
+        }
+    }
+
+    fun saveToGallery(context: Context, media: StatusMedia): Uri? {
+        val resolver = context.contentResolver
+        val collection = if (media.isVideo) {
+            MediaStore.Video.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        } else {
+            MediaStore.Images.Media.getContentUri(MediaStore.VOLUME_EXTERNAL_PRIMARY)
+        }
+        val values = ContentValues().apply {
+            put(MediaStore.MediaColumns.DISPLAY_NAME, media.name)
+            put(MediaStore.MediaColumns.MIME_TYPE, media.mimeType)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DCIM + "/Status Saver")
+                put(MediaStore.MediaColumns.IS_PENDING, 1)
+            }
+        }
+        val destination = resolver.insert(collection, values) ?: return null
+        return try {
+            resolver.openInputStream(media.uri)?.use { input ->
+                resolver.openOutputStream(destination)?.use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Unable to read source media")
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                resolver.update(destination, ContentValues().apply {
+                    put(MediaStore.MediaColumns.IS_PENDING, 0)
+                }, null, null)
+            }
+            destination
+        } catch (error: Exception) {
+            resolver.delete(destination, null, null)
+            throw error
+        }
+    }
+}
