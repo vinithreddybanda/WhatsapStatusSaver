@@ -98,9 +98,13 @@ val downloadGeistFont by tasks.registering {
         val fontFile = geistFontFile.asFile
         if (!fontFile.exists() || fontFile.length() == 0L) {
             fontFile.parentFile.mkdirs()
-            URL(
+            val connection = URL(
                 "https://raw.githubusercontent.com/vercel/geist-font/v1.10.0/fonts/Geist/variable/Geist%5Bwght%5D.ttf"
-            ).openStream().use { input ->
+            ).openConnection().apply {
+                connectTimeout = 20_000
+                readTimeout = 45_000
+            }
+            connection.getInputStream().use { input ->
                 fontFile.outputStream().use { output -> input.copyTo(output) }
             }
         }
