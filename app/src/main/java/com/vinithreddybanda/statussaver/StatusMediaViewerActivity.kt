@@ -59,7 +59,7 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 blur = true,
                 glassMaterial = frosted,
                 materials = MochiMaterials(
-                    bar = null,
+                    bar = frosted,
                     scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.GradientBlur),
                     control = frosted,
                     menu = frosted,
