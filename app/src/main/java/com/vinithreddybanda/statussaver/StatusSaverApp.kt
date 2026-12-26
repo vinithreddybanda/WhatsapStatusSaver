@@ -120,23 +120,12 @@ import ui.feice.mochi.theme.LocalMochiSymbolWeight
 import ui.feice.mochi.theme.emphasized
 
 private const val PREFS = "status_saver"
-private const val FOLDERS = "status_folders"
 
-private val GeistFamily = FontFamily(
-    Font(R.font.geist, weight = FontWeight.W100),
-    Font(R.font.geist, weight = FontWeight.W200),
-    Font(R.font.geist, weight = FontWeight.W300),
-    Font(R.font.geist, weight = FontWeight.W400),
-    Font(R.font.geist, weight = FontWeight.W500),
-    Font(R.font.geist, weight = FontWeight.W600),
-    Font(R.font.geist, weight = FontWeight.W700),
-    Font(R.font.geist, weight = FontWeight.W800),
-    Font(R.font.geist, weight = FontWeight.W900),
-)
+private val GeistSansBold = FontFamily(Font(R.font.geist, weight = FontWeight.Bold))
 
 private fun geistTextStyles(): MochiTextStyles {
     val base = defaultTextStyles()
-    fun TextStyle.geist() = copy(fontFamily = GeistFamily, fontWeight = FontWeight.Bold)
+    fun TextStyle.geist() = copy(fontFamily = GeistSansBold, fontWeight = FontWeight.Bold)
     return base.copy(
         displayLarge = base.displayLarge.geist(),
         displayMedium = base.displayMedium.geist(),
@@ -165,11 +154,10 @@ private fun geistTextStyles(): MochiTextStyles {
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val lifecycleOwner = LocalLifecycleOwner.current
+    val scope = rememberCoroutineScope()
+    val repository = remember(context) { StatusRepository(context) }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val systemDark = isSystemInDarkTheme()
-    var folders by remember {
-        mutableStateOf(prefs.getStringSet(FOLDERS, emptySet())?.toSet() ?: emptySet())
-    }
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", systemDark)) }
     var followSystem by remember { mutableStateOf(!prefs.contains("dark_mode")) }
     var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
@@ -179,7 +167,9 @@ fun StatusSaverApp() {
     DisposableEffect(lifecycleOwner, context) {
         val observer = LifecycleEventObserver { _, event ->
             if (event == Lifecycle.Event.ON_RESUME) {
-                hasStorageAccess = checkStorageAccess(context)
+                val granted = checkStorageAccess(context)
+                hasStorageAccess = granted
+                if (granted) scope.launch { media = repository.scan() }
             }
         }
         lifecycleOwner.lifecycle.addObserver(observer)
@@ -189,6 +179,7 @@ fun StatusSaverApp() {
     var columns by remember { mutableIntStateOf(3) }
     var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
     var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
+    var refreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
     var selectedSourceKey by remember { mutableStateOf<String?>(null) }
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
@@ -243,25 +234,22 @@ fun StatusSaverApp() {
         }
     }
 
-    val folderPicker = rememberLauncherForActivityResult(
-        contract = ActivityResultContracts.OpenDocumentTree(),
-    ) { uri: Uri? ->
-        if (uri != null) {
-            runCatching {
-                context.contentResolver.takePersistableUriPermission(
-                    uri,
-                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                )
-            }
-            folders = folders + uri.toString()
-            prefs.edit().putStringSet(FOLDERS, folders).apply()
-            onboardingPage = 2
-        }
+    LaunchedEffect(hasStorageAccess) {
+        media = if (hasStorageAccess) repository.scan() else emptyList()
     }
 
-    LaunchedEffect(folders, hasStorageAccess) {
-        media = withContext(Dispatchers.IO) {
-            StatusRepository(context).scan(folders)
+    DisposableEffect(repository, hasStorageAccess) {
+        if (!hasStorageAccess) {
+            onDispose { }
+        } else {
+            val watcher = repository.watch {
+                refreshJob?.cancel()
+                refreshJob = scope.launch {
+                    kotlinx.coroutines.delay(280)
+                    media = repository.scan()
+                }
+            }
+            onDispose { watcher.close() }
         }
     }
 
@@ -360,11 +348,7 @@ fun StatusSaverApp() {
                     "about" -> AboutPage(onBack = { navigator.pop() })
                     else -> StatusHome(
                         media = filteredMedia(media, selectedTab, savedUris),
-                        onRefresh = {
-                            media = withContext(Dispatchers.IO) {
-                                StatusRepository(context).scan(folders)
-                            }
-                        },
+                        onRefresh = { media = repository.scan() },
                         selectedTab = selectedTab,
                         onTabSelected = { selectedTab = it },
                         columns = columns,
@@ -374,7 +358,6 @@ fun StatusSaverApp() {
                             selectedSourceKey = sourceKey
                             navigator.push("detail", MochiPageTransition.IosZoom, from = sourceKey)
                         },
-                        onAddFolder = { folderPicker.launch(null) },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
                         onFollowSystemChanged = {
@@ -388,22 +371,8 @@ fun StatusSaverApp() {
                             prefs.edit().putBoolean("dark_mode", it).apply()
                         },
                         onAbout = { navigator.push("about", MochiPageTransition.IosZoom) },
-                        folderCount = folders.size,
                         saveFolder = saveFolderUri,
                         onChooseSaveFolder = { saveFolderPicker.launch(null) },
-                        onClearFolders = {
-                            folders.forEach { raw ->
-                                runCatching {
-                                    context.contentResolver.releasePersistableUriPermission(
-                                        Uri.parse(raw),
-                                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                                    )
-                                }
-                            }
-                            folders = emptySet()
-                            prefs.edit().remove(FOLDERS).apply()
-                            onboardingPage = 1
-                        },
                     )
                 }
             }
@@ -474,26 +443,21 @@ private fun AccessPage(onChooseFolder: () -> Unit) {
     MochiLazyLargeTitleScaffold(title = "Storage access") {
         item {
             Text(
-                "Allow access to shared storage so Status Saver can find WhatsApp and WhatsApp Business status media in their standard folders. Android will show its system permission screen.",
+                "Allow shared-storage access. Status Saver automatically finds new media in WhatsApp's standard .Statuses folders.",
                 style = MochiTheme.textStyles.bodyLarge,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
         item {
-            MochiListSection(header = "Folder access") {
+            MochiListSection(header = "Status source") {
                 MochiListRow(
-                    "WhatsApp",
-                    subtitle = "Images and videos from your status folder",
+                    "WhatsApp and WhatsApp Business",
+                    subtitle = "Standard hidden status folders are detected automatically",
                     leading = { MochiLucideIcon("message-circle", modifier = Modifier.size(22.dp)) },
                 )
                 MochiListRow(
-                    "Business and cloned apps",
-                    subtitle = "Additional folders can be added later in Settings",
-                    leading = { MochiLucideIcon("folders", modifier = Modifier.size(22.dp)) },
-                )
-                MochiListRow(
-                    "Private by design",
-                    subtitle = "No uploads. No background scanning outside folders you select.",
+                    "On-device only",
+                    subtitle = "No uploads or user-configured source folders",
                     leading = { MochiLucideIcon("shield-check", modifier = Modifier.size(22.dp)) },
                 )
             }
@@ -844,7 +808,7 @@ private fun AboutPage(onBack: () -> Unit) {
             MochiListSection(header = "Built with") {
                 MochiListRow("Interface", value = "Mochi Compose 0.7.0")
                 MochiListRow("Playback", value = "AndroidX Media3")
-                MochiListRow("Typeface", value = "Geist Sans")
+                MochiListRow("Typeface", value = "Geist Sans Bold")
             }
         }
     }
