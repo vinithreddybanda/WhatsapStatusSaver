@@ -70,6 +70,7 @@ import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiNavHost
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
+import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyGridLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.mochiNavSource
@@ -308,80 +309,87 @@ private fun filteredMedia(
 
 @Composable
 private fun WelcomePage(onContinue: () -> Unit) {
-    val scroll = rememberScrollState()
-    BoxWithConstraints(
-        Modifier.fillMaxSize().background(MochiDefaults.groupedBackground()).systemBarsPadding(),
+    Column(
+        Modifier.fillMaxSize()
+            .background(MochiDefaults.groupedBackground())
+            .systemBarsPadding(),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
-        Column(
-            Modifier.fillMaxWidth()
-                .heightIn(min = maxHeight)
-                .verticalScroll(scroll)
-                .padding(horizontal = 24.dp, vertical = 28.dp),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = Arrangement.Center,
-        ) {
-            HandwrittenHello(
-                color = MochiTheme.colorScheme.primary,
-                modifier = Modifier.fillMaxWidth().height(112.dp),
-            )
-            Spacer(Modifier.height(22.dp))
-            Text(
-                "Keep the moments.",
-                style = MochiTheme.textStyles.largeTitle,
-                color = MochiTheme.colorScheme.onSurface,
-            )
-            Spacer(Modifier.height(8.dp))
-            Text(
-                "Your WhatsApp photos and videos, together in one quiet place.",
-                style = MochiTheme.textStyles.bodyLarge,
-                color = MochiTheme.colorScheme.onSurfaceVariant,
-            )
-            Spacer(Modifier.height(34.dp))
-            MochiButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(), minHeight = 54.dp) {
-                Text("Continue")
+        BoxWithConstraints(Modifier.weight(1f).fillMaxWidth()) {
+            val scroll = rememberScrollState()
+            Column(
+                Modifier.fillMaxSize()
+                    .verticalScroll(scroll)
+                    .heightIn(min = maxHeight)
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally,
+                verticalArrangement = Arrangement.Center,
+            ) {
+                HandwrittenHello(
+                    color = MochiTheme.colorScheme.primary,
+                    modifier = Modifier.fillMaxWidth().height(96.dp),
+                )
+                Spacer(Modifier.height(18.dp))
+                Text(
+                    "Keep the moments.",
+                    style = MochiTheme.textStyles.titleLarge.emphasized(),
+                )
+                Spacer(Modifier.height(8.dp))
+                Text(
+                    "Your WhatsApp photos and videos, together in one quiet place.",
+                    style = MochiTheme.textStyles.bodyLarge.copy(textAlign = TextAlign.Center),
+                    color = MochiTheme.colorScheme.onSurfaceVariant,
+                )
             }
         }
+        MochiButton(
+            onClick = onContinue,
+            modifier = Modifier.fillMaxWidth().padding(horizontal = 24.dp),
+            minHeight = 54.dp,
+        ) {
+            Text("Continue", style = MochiTheme.textStyles.bodyLarge.emphasized())
+        }
+        Spacer(Modifier.height(16.dp))
     }
 }
 
 @Composable
 private fun AccessPage(onChooseFolder: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize()
-            .background(MochiDefaults.groupedBackground())
-            .systemBarsPadding()
-            .verticalScroll(rememberScrollState())
-            .padding(horizontal = 24.dp, vertical = 28.dp),
-        verticalArrangement = Arrangement.Center,
-    ) {
-        Text("Your statuses.", style = MochiTheme.textStyles.largeTitle)
-        Spacer(Modifier.height(10.dp))
-        Text(
-            "Choose the WhatsApp Media folder that contains .Statuses. Access stays on this device and can be changed later.",
-            style = MochiTheme.textStyles.bodyLarge,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(28.dp))
-        MochiListSection {
-            MochiListRow(
-                "WhatsApp",
-                subtitle = "Images and videos from your status folder",
-                leading = { MochiLucideIcon("message-circle", modifier = Modifier.size(22.dp)) },
-            )
-            MochiListRow(
-                "Business and cloned apps",
-                subtitle = "Additional folders can be added later in Settings",
-                leading = { MochiLucideIcon("folders", modifier = Modifier.size(22.dp)) },
-            )
-            MochiListRow(
-                "Private by design",
-                subtitle = "No uploads. No background scanning outside folders you select.",
-                leading = { MochiLucideIcon("shield-check", modifier = Modifier.size(22.dp)) },
+    MochiLazyLargeTitleScaffold(title = "Connect folders") {
+        item {
+            Text(
+                "Choose the WhatsApp Media folder that contains .Statuses. Access stays on this device and can be changed later.",
+                style = MochiTheme.textStyles.bodyLarge,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Spacer(Modifier.height(28.dp))
-        MochiButton(onClick = onChooseFolder, modifier = Modifier.fillMaxWidth(), minHeight = 54.dp) {
-            Text("Choose status folder")
+        item {
+            MochiListSection(header = "Folder access") {
+                MochiListRow(
+                    "WhatsApp",
+                    subtitle = "Images and videos from your status folder",
+                    leading = { MochiLucideIcon("message-circle", modifier = Modifier.size(22.dp)) },
+                )
+                MochiListRow(
+                    "Business and cloned apps",
+                    subtitle = "Additional folders can be added later in Settings",
+                    leading = { MochiLucideIcon("folders", modifier = Modifier.size(22.dp)) },
+                )
+                MochiListRow(
+                    "Private by design",
+                    subtitle = "No uploads. No background scanning outside folders you select.",
+                    leading = { MochiLucideIcon("shield-check", modifier = Modifier.size(22.dp)) },
+                )
+            }
+        }
+        item {
+            MochiButton(
+                onClick = onChooseFolder,
+                modifier = Modifier.fillMaxWidth(),
+                minHeight = 54.dp,
+            ) {
+                Text("Choose status folder")
+            }
         }
     }
 }
@@ -608,25 +616,27 @@ private fun SettingsPage(
 
 @Composable
 private fun AboutPage(onBack: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().systemBarsPadding()
-            .padding(horizontal = 24.dp, vertical = 24.dp),
-        verticalArrangement = Arrangement.spacedBy(18.dp),
+    MochiLazyCompactTitleScaffold(
+        title = "About",
+        navigationIcon = {
+            MochiBarIconButton(onClick = onBack) {
+                MochiLucideIcon("chevron-left")
+            }
+        },
     ) {
-        Text("About", style = MochiTheme.textStyles.largeTitle)
-        Text(
-            "Status Saver reads only the folders you choose. Your media stays on this device.",
-            style = MochiTheme.textStyles.bodyLarge,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-        MochiListSection {
-            MochiListRow("Interface", value = "Mochi Compose 0.7.0")
-            MochiListRow("Playback", value = "AndroidX Media3")
-            MochiListRow("Typeface", value = "Geist Sans")
+        item {
+            Text(
+                "Status Saver reads only the folders you choose. Your media stays on this device.",
+                style = MochiTheme.textStyles.bodyLarge,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Spacer(Modifier.weight(1f))
-        MochiButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
-            Text("Done")
+        item {
+            MochiListSection(header = "Built with") {
+                MochiListRow("Interface", value = "Mochi Compose 0.7.0")
+                MochiListRow("Playback", value = "AndroidX Media3")
+                MochiListRow("Typeface", value = "Geist Sans")
+            }
         }
     }
 }
