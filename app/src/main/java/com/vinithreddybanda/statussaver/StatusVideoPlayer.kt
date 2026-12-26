@@ -9,11 +9,14 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.detectTransformGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
@@ -95,6 +98,9 @@ fun StatusVideoPlayer(media: StatusMedia) {
         )
     }
     var volumeRemainder by remember { mutableFloatStateOf(0f) }
+    var videoZoom by remember(media.uri) { mutableFloatStateOf(1f) }
+    var videoOffset by remember(media.uri) { mutableStateOf(Offset.Zero) }
+    var resizeMode by remember(media.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
     val backdrop = rememberMochiBackdrop()
 
     fun revealControls() {
@@ -326,11 +332,33 @@ fun StatusVideoPlayer(media: StatusMedia) {
             },
     ) {
         AndroidView(
-            modifier = Modifier.fillMaxSize(),
+            modifier = Modifier.fillMaxSize()
+                .graphicsLayer {
+                    scaleX = videoZoom
+                    scaleY = videoZoom
+                    translationX = videoOffset.x
+                    translationY = videoOffset.y
+                }
+                .pointerInput(player) {
+                    detectTransformGestures { _, pan, zoomChange, _ ->
+                        val nextZoom = (videoZoom * zoomChange).coerceIn(1f, 4f)
+                        val maxX = size.width * (nextZoom - 1f) / 2f
+                        val maxY = size.height * (nextZoom - 1f) / 2f
+                        videoZoom = nextZoom
+                        videoOffset = if (nextZoom <= 1.01f) {
+                            Offset.Zero
+                        } else {
+                            Offset(
+                                x = (videoOffset.x + pan.x * nextZoom).coerceIn(-maxX, maxX),
+                                y = (videoOffset.y + pan.y * nextZoom).coerceIn(-maxY, maxY),
+                            )
+                        }
+                    }
+                },
             factory = {
                 PlayerView(it).apply {
                     useController = false
-                    resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
+                    resizeMode = resizeMode
                     setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
                     setKeepContentOnPlayerReset(true)
                     setShutterBackgroundColor(android.graphics.Color.BLACK)
@@ -343,6 +371,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
             },
             update = { view ->
                 if (view.player !== player) view.player = player
+                if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
             },
         )
 
@@ -466,6 +495,23 @@ fun StatusVideoPlayer(media: StatusMedia) {
                                     revealControls()
                                 }) {
                                     MochiLucideIcon("fast-forward", tint = Color.White, style = MochiIconStyle.Filled)
+                                }
+                            }
+                            Spacer(Modifier.width(12.dp))
+                            MochiTooltip(if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fill screen" else "Fit screen") {
+                                MochiBarIconButton(onClick = {
+                                    resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
+                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
+                                    } else {
+                                        AspectRatioFrameLayout.RESIZE_MODE_FIT
+                                    }
+                                    revealControls()
+                                }) {
+                                    MochiLucideIcon(
+                                        if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "maximize" else "minimize",
+                                        tint = Color.White,
+                                        style = MochiIconStyle.Filled,
+                                    )
                                 }
                             }
                         }
