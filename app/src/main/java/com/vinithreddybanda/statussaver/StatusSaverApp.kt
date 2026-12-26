@@ -174,17 +174,6 @@ fun StatusSaverApp() {
     var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
     var refreshJob by remember { mutableStateOf<kotlinx.coroutines.Job?>(null) }
 
-    DisposableEffect(lifecycleOwner, context) {
-        val observer = LifecycleEventObserver { _, event ->
-            if (event == Lifecycle.Event.ON_RESUME) {
-                val granted = checkStorageAccess(context)
-                hasStorageAccess = granted
-                if (granted) scope.launch { media = repository.scan() }
-            }
-        }
-        lifecycleOwner.lifecycle.addObserver(observer)
-        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
-    }
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
@@ -243,12 +232,6 @@ fun StatusSaverApp() {
             media = emptyList()
         } else {
             media = repository.scan()
-            lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
-                while (true) {
-                    kotlinx.coroutines.delay(10_000)
-                    media = repository.scan()
-                }
-            }
         }
     }
 
@@ -260,12 +243,15 @@ fun StatusSaverApp() {
                 scope.launch {
                     refreshJob?.cancel()
                     refreshJob = launch {
-                        kotlinx.coroutines.delay(280)
+                        kotlinx.coroutines.delay(350)
                         media = repository.scan()
                     }
                 }
             }
-            onDispose { watcher.close() }
+            onDispose {
+                refreshJob?.cancel()
+                watcher.close()
+            }
         }
     }
 
@@ -288,7 +274,7 @@ fun StatusSaverApp() {
         textStyles = geistTextStyles(),
     ) {
         CompositionLocalProvider(
-            LocalMochiIconStyle provides MochiIconStyle.Filled,
+            LocalMochiIconStyle provides MochiIconStyle.Stroke,
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
         when (onboardingPage) {
