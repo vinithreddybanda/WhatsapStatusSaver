@@ -51,7 +51,6 @@ class MediaViewerActivity : ComponentActivity() {
     private var player: ExoPlayer? = null
     private var items: List<StatusMedia> = emptyList()
     private var currentIndex = 0
-    private var controlsVisible = true
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -113,8 +112,6 @@ class MediaViewerActivity : ComponentActivity() {
         bottom.addView(textAction("Share") { shareCurrent() })
         root.addView(bottom, FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM))
 
-        pager.setOnClickListener { toggleControls() }
-        playerView.setOnClickListener { toggleControls() }
         setContentView(root)
 
         pager.registerOnPageChangeCallback(object : ViewPager2.OnPageChangeCallback() {
@@ -188,14 +185,6 @@ class MediaViewerActivity : ComponentActivity() {
         active.playWhenReady = true
     }
 
-    private fun toggleControls() {
-        controlsVisible = !controlsVisible
-        val root = (pager.parent as? ViewGroup) ?: return
-        // Top and bottom overlays are the last two root children.
-        root.getChildAt(root.childCount - 2).visibility = if (controlsVisible) View.VISIBLE else View.GONE
-        root.getChildAt(root.childCount - 1).visibility = if (controlsVisible) View.VISIBLE else View.GONE
-        setImmersive(!controlsVisible)
-    }
 
     private fun setImmersive(hide: Boolean) {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
