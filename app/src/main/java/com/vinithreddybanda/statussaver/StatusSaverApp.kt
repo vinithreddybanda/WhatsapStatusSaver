@@ -263,8 +263,8 @@ fun StatusSaverApp() {
         blur = true,
         glassMaterial = frosted,
         materials = MochiMaterials(
-            // The progressive metaball tab bar stays solid; all floating controls and sheets use Frosted.
-            bar = null,
+            // Keep navigation, controls, menus, and sheets on the same Frosted Mochi material.
+            bar = frosted,
             scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.GradientBlur),
             control = frosted,
             menu = frosted,
