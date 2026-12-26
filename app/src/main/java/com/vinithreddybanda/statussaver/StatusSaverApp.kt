@@ -224,10 +224,22 @@ fun StatusSaverApp() {
         }
     }
 
+    val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
     MochiIosTheme(
         isDark = darkMode,
+        pureBlackDark = true,
         glass = true,
         blur = true,
+        glassMaterial = frosted,
+        materials = MochiMaterials(
+            // The progressive metaball tab bar stays solid; all floating controls and sheets use Frosted.
+            bar = null,
+            scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.Frosted),
+            control = frosted,
+            menu = frosted,
+            alert = frosted,
+            sheet = frosted,
+        ),
         textStyles = geistTextStyles(),
     ) {
         when (onboardingPage) {
