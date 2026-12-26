@@ -15,12 +15,10 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
-import androidx.compose.animation.animateContentSize
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
 import androidx.compose.animation.slideOutHorizontally
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.Image
@@ -46,7 +44,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.asImageBitmap
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
@@ -91,10 +88,12 @@ import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.elastic.mochiPressDeform
+import ui.feice.mochi.effect.glow.mochiPressIndication
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.icons.LocalMochiIconStyle
 import ui.feice.mochi.icons.MochiIconStyle
@@ -273,6 +272,7 @@ fun StatusSaverApp() {
             LocalMochiIconStyle provides MochiIconStyle.Outline,
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
+        ProvideMochiOverscroll {
         when (onboardingPage) {
             0 -> WelcomePage(onContinue = { onboardingPage = 1 })
             1 -> AccessPage(onChooseFolder = { requestStorageAccess() })
@@ -332,7 +332,12 @@ fun StatusSaverApp() {
                                         color = MochiTheme.colorScheme.onSurfaceVariant,
                                     )
                                     Text(
-                                        formatBytes(active.size) + "  ·  " + active.mimeType,
+                                        formatBytes(active.size),
+                                        style = MochiTheme.textStyles.footnote,
+                                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        active.mimeType,
                                         style = MochiTheme.textStyles.footnote,
                                         color = MochiTheme.colorScheme.onSurfaceVariant,
                                     )
@@ -370,6 +375,7 @@ fun StatusSaverApp() {
                     )
                 }
             }
+        }
         }
         }
     }
@@ -599,7 +605,7 @@ private fun GalleryPage(
                 }
             }
         } else {
-            items(rows, key = { row -> row.first().uri.toString() }) { row ->
+            items(rows, key = { row -> row.first().uri.toString() }, contentType = { "gallery-row" }) { row ->
                 Row(
                     Modifier.fillMaxWidth()
                         .animateItem()
@@ -667,7 +673,6 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
     ) {
         Box(
             Modifier.fillMaxWidth()
-                .animateContentSize(animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f))
                 .aspectRatio(0.78f)
                 .mochiNavSource(
                     key = item.uri.toString(),
@@ -677,7 +682,11 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
                 .mochiPressDeform()
                 .clip(tileShape)
                 .background(MochiTheme.colorScheme.surfaceVariant)
-                .clickable(onClick = onClick),
+                .clickable(
+                    interactionSource = null,
+                    indication = mochiPressIndication(shape = tileShape),
+                    onClick = onClick,
+                ),
             contentAlignment = Alignment.Center,
         ) {
             StatusThumbnail(
@@ -843,11 +852,11 @@ internal fun MediaDetailPage(
 
         Box(
             Modifier.align(Alignment.TopCenter).fillMaxWidth().height(148.dp)
-                .background(Brush.verticalGradient(listOf(Color.Black.copy(alpha = 0.42f), Color.Transparent))),
+                .background(Color.Black.copy(alpha = 0.22f)),
         )
         Box(
             Modifier.align(Alignment.BottomCenter).fillMaxWidth().height(260.dp)
-                .background(Brush.verticalGradient(listOf(Color.Transparent, Color.Black.copy(alpha = 0.62f)))),
+                .background(Color.Black.copy(alpha = 0.34f)),
         )
 
         CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
@@ -912,7 +921,7 @@ internal fun MediaDetailPage(
             state = shareSheetState,
             preview = MochiSharePreview(
                 title = media.name,
-                subtitle = formatBytes(media.size) + " · " + media.mimeType,
+                subtitle = formatBytes(media.size),
                 thumbnail = {
                     StatusThumbnail(
                         media = media,
