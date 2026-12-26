@@ -1023,13 +1023,13 @@ private fun MediaDetailPage(
                 MochiShareTarget(
                     id = "whatsapp",
                     label = "WhatsApp",
-                    icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
+                    icon = { MochiLucideIcon("message-circle", tint = MochiTheme.colorScheme.onSurface) },
                     onClick = onRepost,
                 ),
                 MochiShareTarget(
                     id = "android-share",
                     label = "More apps",
-                    icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                    icon = { MochiLucideIcon("share-2", tint = MochiTheme.colorScheme.onSurface) },
                     onClick = onShare,
                 ),
             ),
