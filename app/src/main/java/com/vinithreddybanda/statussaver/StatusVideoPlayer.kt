@@ -14,9 +14,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
@@ -51,6 +53,7 @@ private enum class DragMode { Pending, Seek, Brightness, Volume }
 fun StatusVideoPlayer(media: StatusMedia) {
     val context = LocalContext.current
     val owner = LocalLifecycleOwner.current
+    val haptic = LocalHapticFeedback.current
     val activity = remember(context) { context.findActivity() }
     val audio = remember(context) {
         context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
@@ -78,14 +81,26 @@ fun StatusVideoPlayer(media: StatusMedia) {
     var isScrubbing by remember(media.uri) { mutableStateOf(false) }
     var controlsVisible by remember(media.uri) { mutableStateOf(true) }
     var playbackSpeed by remember(media.uri) { mutableFloatStateOf(1f) }
+    var speedBeforeLongPress by remember(media.uri) { mutableFloatStateOf(1f) }
+    var longPressSpeedActive by remember(media.uri) { mutableStateOf(false) }
+    var controlsInteraction by remember(media.uri) { mutableIntStateOf(0) }
     var playbackError by remember(media.uri) { mutableStateOf<String?>(null) }
     var dragMode by remember { mutableStateOf(DragMode.Pending) }
     var dragStartPosition by remember { mutableLongStateOf(0L) }
     var dragStartX by remember { mutableFloatStateOf(0f) }
     var dragOriginX by remember { mutableFloatStateOf(0f) }
-    var brightness by remember { mutableFloatStateOf(0.5f) }
+    var brightness by remember(activity) {
+        mutableFloatStateOf(
+            activity?.window?.attributes?.screenBrightness?.takeIf { it >= 0f } ?: 0.5f,
+        )
+    }
     var volumeRemainder by remember { mutableFloatStateOf(0f) }
     val backdrop = rememberMochiBackdrop()
+
+    fun revealControls() {
+        controlsVisible = true
+        controlsInteraction++
+    }
 
     DisposableEffect(player) {
         val listener = object : Player.Listener {
@@ -95,12 +110,9 @@ fun StatusVideoPlayer(media: StatusMedia) {
 
             override fun onPlaybackStateChanged(state: Int) {
                 duration = player.duration.coerceAtLeast(0L)
-                if (state == Player.STATE_READY && player.playWhenReady) {
-                    player.play()
-                }
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
-                    controlsVisible = true
+                    revealControls()
                 }
             }
 
@@ -115,7 +127,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.errorCodeName
                 player.playWhenReady = false
-                controlsVisible = true
+                revealControls()
             }
         }
         player.addListener(listener)
@@ -131,7 +143,8 @@ fun StatusVideoPlayer(media: StatusMedia) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
-                    resumeAfterBackground = player.isPlaying
+                    // Preserve playWhenReady while buffering as well as while actively rendering.
+                    resumeAfterBackground = player.playWhenReady
                     player.pause()
                 }
                 Lifecycle.Event.ON_START -> {
@@ -146,6 +159,10 @@ fun StatusVideoPlayer(media: StatusMedia) {
         owner.lifecycle.addObserver(observer)
         activity?.window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         onDispose {
+            if (longPressSpeedActive) {
+                player.setPlaybackSpeed(speedBeforeLongPress)
+                longPressSpeedActive = false
+            }
             owner.lifecycle.removeObserver(observer)
             activity?.window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
             activity?.window?.let { window ->
@@ -167,7 +184,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
         }
     }
 
-    LaunchedEffect(controlsVisible, isPlaying) {
+    LaunchedEffect(controlsVisible, isPlaying, controlsInteraction) {
         if (controlsVisible && isPlaying) {
             delay(3_200L)
             controlsVisible = false
@@ -179,12 +196,60 @@ fun StatusVideoPlayer(media: StatusMedia) {
             .background(Color.Black)
             .mochiBackdropSource(backdrop)
             .pointerInput(player) {
+                var holdSpeedStarted = false
+                var speedBeforeHold = 1f
                 detectTapGestures(
-                    onTap = { controlsVisible = !controlsVisible },
+                    onPress = {
+                        tryAwaitRelease()
+                        if (holdSpeedStarted) {
+                            player.setPlaybackSpeed(speedBeforeHold)
+                            playbackSpeed = speedBeforeHold
+                            longPressSpeedActive = false
+                            holdSpeedStarted = false
+                            revealControls()
+                        }
+                    },
+                    onTap = {
+                        if (controlsVisible) {
+                            controlsVisible = false
+                        } else {
+                            revealControls()
+                        }
+                    },
                     onDoubleTap = { point ->
-                        val delta = if (point.x < size.width / 2f) -10_000L else 10_000L
-                        player.seekTo((player.currentPosition + delta).coerceIn(0L, duration.coerceAtLeast(0L)))
-                        controlsVisible = true
+                        if (player.isCurrentMediaItemSeekable) {
+                            val fraction = point.x / size.width.coerceAtLeast(1)
+                            when {
+                                fraction < 0.35f -> {
+                                    player.seekTo((player.currentPosition - 10_000L).coerceAtLeast(0L))
+                                }
+                                fraction > 0.65f -> {
+                                    player.seekTo(
+                                        (player.currentPosition + 10_000L).coerceAtMost(
+                                            player.duration.coerceAtLeast(0L),
+                                        ),
+                                    )
+                                }
+                                else -> {
+                                    if (player.isPlaying) player.pause() else player.play()
+                                }
+                            }
+                        } else {
+                            if (player.isPlaying) player.pause() else player.play()
+                        }
+                        revealControls()
+                    },
+                    onLongPress = {
+                        if (player.isPlaying) {
+                            speedBeforeHold = player.playbackParameters.speed
+                            speedBeforeLongPress = speedBeforeHold
+                            holdSpeedStarted = true
+                            longPressSpeedActive = true
+                            player.setPlaybackSpeed(2f)
+                            playbackSpeed = 2f
+                            controlsVisible = false
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                        }
                     },
                 )
             }
