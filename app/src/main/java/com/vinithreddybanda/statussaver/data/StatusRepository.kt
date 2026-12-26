@@ -55,10 +55,11 @@ class StatusRepository {
             FileObserver.MOVED_TO or
             FileObserver.ATTRIB
 
+        val watchedPaths = HashSet<String>()
         statusDirectories.forEach { directory ->
             val targets = listOfNotNull(directory, directory.parentFile).distinct()
             targets.forEach targetLoop@{ target ->
-                if (target.isDirectory) {
+                if (target.isDirectory && watchedPaths.add(target.absolutePath)) {
                     runCatching {
                         object : FileObserver(target.absolutePath, mask) {
                             override fun onEvent(event: Int, path: String?) {
