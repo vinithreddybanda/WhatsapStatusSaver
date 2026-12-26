@@ -33,6 +33,9 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.platform.LocalLifecycleOwner
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -80,6 +83,7 @@ import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -97,6 +101,7 @@ import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.mochiNavSource
+import ui.feice.mochi.navigation.mochiNavSharedElement
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
@@ -154,6 +159,7 @@ private fun geistTextStyles(): MochiTextStyles {
 @Composable
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val lifecycleOwner = LocalLifecycleOwner.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val systemDark = isSystemInDarkTheme()
     var folders by remember {
@@ -164,10 +170,21 @@ fun StatusSaverApp() {
     var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
     var hasStorageAccess by remember { mutableStateOf(checkStorageAccess(context)) }
     var onboardingPage by remember { mutableIntStateOf(if (hasStorageAccess) 2 else 0) }
+
+    DisposableEffect(lifecycleOwner, context) {
+        val observer = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_RESUME) {
+                hasStorageAccess = checkStorageAccess(context)
+            }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        onDispose { lifecycleOwner.lifecycle.removeObserver(observer) }
+    }
     var selectedTab by remember { mutableIntStateOf(0) }
     var columns by remember { mutableIntStateOf(3) }
     var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
     var selectedMedia by remember { mutableStateOf<StatusMedia?>(null) }
+    var selectedSourceKey by remember { mutableStateOf<String?>(null) }
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
@@ -279,9 +296,12 @@ fun StatusSaverApp() {
                         if (active != null) {
                             val visible = filteredMedia(media, selectedTab, savedUris)
                             val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
+                            val sourceKey = selectedSourceKey ?: "detail:${active.uri}"
+                            val coverKey = "$sourceKey:cover"
                             Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
                                 MediaDetailPage(
                                     media = active,
+                                    coverKey = coverKey,
                                     onBack = { navigator.pop() },
                                     onNext = { delta ->
                                         val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
@@ -346,7 +366,8 @@ fun StatusSaverApp() {
                         onColumnsChanged = { columns = it },
                         onOpen = { item, sourceKey ->
                             selectedMedia = item
-                            navigator.push("detail", MochiPageTransition.MochiCardLift, from = sourceKey)
+                            selectedSourceKey = sourceKey
+                            navigator.push("detail", MochiPageTransition.IosZoom, from = sourceKey)
                         },
                         onAddFolder = { folderPicker.launch(null) },
                         darkMode = darkMode,
@@ -646,6 +667,8 @@ private fun GalleryPage(
 @Composable
 private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
+    val coverKey = "$sourceKey:cover"
+    val tileShape = MochiRoundedRectangle(16.dp)
     val menuItems = remember(item) {
         persistentListOf(
             MochiItem(
@@ -694,7 +717,8 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
                     cornerRadius = 16.dp,
                     color = MochiTheme.colorScheme.surfaceVariant,
                 )
-                .clip(MochiRoundedRectangle(16.dp))
+                .mochiPressDeform()
+                .clip(tileShape)
                 .background(MochiTheme.colorScheme.surfaceVariant)
                 .clickable(onClick = onClick),
             contentAlignment = Alignment.Center,
@@ -702,7 +726,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
             AsyncImage(
                 model = item.uri,
                 contentDescription = item.name,
-                modifier = Modifier.fillMaxSize(),
+                modifier = Modifier.fillMaxSize().mochiNavSharedElement(coverKey, shape = tileShape),
                 contentScale = ContentScale.Crop,
             )
             if (item.isVideo) {
@@ -814,6 +838,7 @@ private fun AboutPage(onBack: () -> Unit) {
 @Composable
 private fun MediaDetailPage(
     media: StatusMedia,
+    coverKey: String,
     onBack: () -> Unit,
     onNext: (Int) -> Unit,
     onDownload: () -> Unit,
@@ -833,7 +858,14 @@ private fun MediaDetailPage(
             .mochiSheetBackdrop(shareSheetState),
     ) {
         if (media.isVideo) {
-            StatusVideoPlayer(media)
+            Box(
+                Modifier.fillMaxSize().mochiNavSharedElement(
+                    coverKey,
+                    shape = MochiRoundedRectangle(16.dp),
+                ),
+            ) {
+                StatusVideoPlayer(media)
+            }
         } else {
             var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
             val zoomState = rememberTransformableState { zoomChange, _, _ ->
@@ -843,6 +875,7 @@ private fun MediaDetailPage(
                 model = media.uri,
                 contentDescription = media.name,
                 modifier = Modifier.fillMaxSize()
+                    .mochiNavSharedElement(coverKey, shape = MochiRoundedRectangle(16.dp))
                     .graphicsLayer { scaleX = zoom; scaleY = zoom }
                     .transformable(zoomState)
                     .pointerInput(media.uri, zoom) {
