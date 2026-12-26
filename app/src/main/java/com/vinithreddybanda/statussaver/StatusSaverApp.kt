@@ -80,7 +80,17 @@ import ui.feice.mochi.theme.emphasized
 private const val PREFS = "status_saver"
 private const val FOLDERS = "status_folders"
 
-private val GeistFamily = FontFamily(Font(R.font.geist, weight = FontWeight.Normal))
+private val GeistFamily = FontFamily(
+    Font(R.font.geist, weight = FontWeight.W100),
+    Font(R.font.geist, weight = FontWeight.W200),
+    Font(R.font.geist, weight = FontWeight.W300),
+    Font(R.font.geist, weight = FontWeight.W400),
+    Font(R.font.geist, weight = FontWeight.W500),
+    Font(R.font.geist, weight = FontWeight.W600),
+    Font(R.font.geist, weight = FontWeight.W700),
+    Font(R.font.geist, weight = FontWeight.W800),
+    Font(R.font.geist, weight = FontWeight.W900),
+)
 
 private fun geistTextStyles(): MochiTextStyles {
     val base = defaultTextStyles()
@@ -477,12 +487,7 @@ private fun GalleryPage(
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
         }
-        Text(
-            "Pinch the grid to change its density",
-            style = MochiTheme.textStyles.footnote,
-            color = MochiTheme.colorScheme.onSurfaceVariant,
-        )
-        Spacer(Modifier.height(14.dp))
+        Spacer(Modifier.height(12.dp))
         if (media.isEmpty()) {
             Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -546,7 +551,7 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit) {
             .mochiNavSource(
                 key = key,
                 cornerRadius = 16.dp,
-                color = MochiTheme.colorScheme.surface,
+                color = MochiTheme.colorScheme.surfaceVariant,
             )
             .clip(MochiRoundedRectangle(16.dp))
             .background(MochiTheme.colorScheme.surfaceVariant)
