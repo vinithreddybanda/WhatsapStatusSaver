@@ -274,7 +274,7 @@ fun StatusSaverApp() {
                             darkMode = it
                             prefs.edit().putBoolean("dark_mode", it).apply()
                         },
-                        onAbout = { navigator.push("about") },
+                        onAbout = { navigator.push("about", MochiPageTransition.IosZoom) },
                         folderCount = folders.size,
                         saveFolder = saveFolderUri,
                         onChooseSaveFolder = { saveFolderPicker.launch(null) },

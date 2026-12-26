@@ -7,10 +7,13 @@ import android.net.Uri
 import android.os.Build
 import android.os.Environment
 import android.provider.MediaStore
+import androidx.core.content.FileProvider
+import androidx.documentfile.provider.DocumentFile
+import java.io.File
 
 object MediaActions {
     fun saveToTree(context: Context, media: StatusMedia, treeUri: Uri): Uri? {
-        val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        val root = DocumentFile.fromTreeUri(context, treeUri) ?: return null
         val destination = root.createFile(media.mimeType, media.name) ?: return null
         return try {
             context.contentResolver.openInputStream(media.uri)?.use { input ->
@@ -24,10 +27,11 @@ object MediaActions {
     }
 
     fun share(context: Context, media: StatusMedia, whatsappOnly: Boolean = false) {
+        val shareUri = shareableUri(context, media.uri)
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = media.mimeType
-            putExtra(Intent.EXTRA_STREAM, media.uri)
-            clipData = android.content.ClipData.newUri(context.contentResolver, media.name, media.uri)
+            putExtra(Intent.EXTRA_STREAM, shareUri)
+            clipData = android.content.ClipData.newUri(context.contentResolver, media.name, shareUri)
             addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             if (whatsappOnly) setPackage("com.whatsapp")
         }
@@ -39,10 +43,22 @@ object MediaActions {
                 try {
                     context.startActivity(business)
                 } catch (_: Exception) {
-                    context.startActivity(Intent.createChooser(Intent(intent).apply { setPackage(null) }, "Share status"))
+                    context.startActivity(
+                        Intent.createChooser(Intent(intent).apply { setPackage(null) }, "Share status"),
+                    )
                 }
             }
         }
+    }
+
+    private fun shareableUri(context: Context, uri: Uri): Uri {
+        if (uri.scheme != "file") return uri
+        val filePath = uri.path ?: throw IllegalArgumentException("Missing media file path")
+        return FileProvider.getUriForFile(
+            context,
+            "${context.packageName}.provider",
+            File(filePath),
+        )
     }
 
     fun saveToGallery(context: Context, media: StatusMedia): Uri? {

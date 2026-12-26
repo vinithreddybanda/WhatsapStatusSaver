@@ -112,7 +112,7 @@ private val Hello = InkWord(
     lift = false,
 )
 
-private val Words = listOf(Nihao, Hello)
+private val Words = listOf(Hello)
 
 /** 写完一笔后的粗细回弹（t：写完后的 ms） */
 private fun strokeBounce(t: Float, amount: Float): Float = if (t < 0f) 0f else amount * exp(-t / 150f) * sin(t / 46f)
