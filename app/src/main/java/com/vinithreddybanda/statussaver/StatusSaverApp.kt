@@ -1043,11 +1043,16 @@ private fun StatusThumbnail(
                     try {
                         retriever.setDataSource(context, media.uri)
                         val extracted = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O_MR1) {
-                            retriever.getScaledFrameAtTime(
+                            runCatching {
+                                retriever.getScaledFrameAtTime(
+                                    500_000L,
+                                    MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
+                                    480,
+                                    800,
+                                )
+                            }.getOrNull() ?: retriever.getFrameAtTime(
                                 500_000L,
                                 MediaMetadataRetriever.OPTION_CLOSEST_SYNC,
-                                480,
-                                800,
                             )
                         } else {
                             retriever.getFrameAtTime(
