@@ -1,3 +1,5 @@
+import java.net.URL
+
 plugins {
     id("com.android.application")
     id("org.jetbrains.kotlin.plugin.compose")
@@ -93,13 +95,13 @@ val geistFontFile = layout.projectDirectory.file("src/main/res/font/geist.ttf")
 val downloadGeistFont by tasks.registering {
     outputs.file(geistFontFile)
     doLast {
-        val target = geistFontFile.asFile
-        if (!target.exists() || target.length() == 0L) {
-            target.parentFile.mkdirs()
-            java.net.URL(
+        val fontFile = geistFontFile.asFile
+        if (!fontFile.exists() || fontFile.length() == 0L) {
+            fontFile.parentFile.mkdirs()
+            URL(
                 "https://raw.githubusercontent.com/vercel/geist-font/v1.10.0/fonts/Geist/variable/Geist%5Bwght%5D.ttf"
             ).openStream().use { input ->
-                target.outputStream().use { output -> input.copyTo(output) }
+                fontFile.outputStream().use { output -> input.copyTo(output) }
             }
         }
     }
