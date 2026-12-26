@@ -274,7 +274,7 @@ fun StatusSaverApp() {
         textStyles = geistTextStyles(),
     ) {
         CompositionLocalProvider(
-            LocalMochiIconStyle provides MochiIconStyle.Stroke,
+            LocalMochiIconStyle provides MochiIconStyle.Outline,
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
         when (onboardingPage) {
