@@ -578,7 +578,7 @@ private fun SettingsPage(
 ) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState())
-            .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding().calculateBottomPadding()),
+            .padding(bottom = MochiTabScaffoldDefaults.contentBottomPadding()),
         verticalArrangement = Arrangement.spacedBy(22.dp),
     ) {
         Text("Settings", style = MochiTheme.textStyles.largeTitle)
