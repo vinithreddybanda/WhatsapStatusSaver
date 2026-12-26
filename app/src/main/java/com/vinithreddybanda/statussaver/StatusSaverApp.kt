@@ -823,7 +823,7 @@ internal fun MediaDetailPage(
             }
         } else {
             var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
-            val zoomState = rememberTransformableState { zoomChange, _, _ ->
+            val zoomState = rememberTransformableState { _, zoomChange, _, _ ->
                 zoom = (zoom * zoomChange).coerceIn(1f, 5f)
             }
             AsyncImage(

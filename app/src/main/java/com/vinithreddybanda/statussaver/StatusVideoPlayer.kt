@@ -19,10 +19,10 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalContext
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
@@ -52,7 +52,7 @@ import ui.feice.mochi.theme.MochiTheme
 
 private enum class DragMode { Pending, Seek, Brightness, Volume }
 
-@OptIn(UnstableApi::class)
+@UnstableApi
 @Composable
 fun StatusVideoPlayer(media: StatusMedia) {
     val context = LocalContext.current

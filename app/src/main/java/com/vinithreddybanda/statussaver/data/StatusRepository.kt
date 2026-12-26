@@ -16,6 +16,21 @@ import kotlinx.coroutines.withContext
  * MANAGE_EXTERNAL_STORAGE is intentional for this local-first status viewer:
  * the hidden .Statuses folders are not reliably exposed through MediaStore.
  */
+@Suppress("DEPRECATION")
+private fun createStatusFileObserver(
+    directory: File,
+    mask: Int,
+    eventHandler: (Int, String?) -> Unit,
+): FileObserver = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+    object : FileObserver(directory, mask) {
+        override fun onEvent(event: Int, path: String?) = eventHandler(event, path)
+    }
+} else {
+    object : FileObserver(directory.absolutePath, mask) {
+        override fun onEvent(event: Int, path: String?) = eventHandler(event, path)
+    }
+}
+
 class StatusRepository(private val context: Context) {
     private fun storageRoots(): List<File> = buildList {
         add(Environment.getExternalStorageDirectory())
@@ -117,16 +132,14 @@ class StatusRepository(private val context: Context) {
 
             synchronized(lock) {
                 if (observers.containsKey(path)) return
-                val observer = object : FileObserver(path, mask) {
-                    override fun onEvent(event: Int, relativePath: String?) {
-                        if (event and mask == 0 && relativePath != null) return
+                val observer = createStatusFileObserver(directory, mask) { event, relativePath ->
+                    if (event and mask == 0 && relativePath != null) return@createStatusFileObserver
 
-                        val changed = relativePath?.let { File(path, it) }
-                        if (changed != null && (event and (FileObserver.CREATE or FileObserver.MOVED_TO)) != 0 && changed.isDirectory) {
-                            observeTree(changed, depth + 1)
-                        }
-                        onChanged()
+                    val changed = relativePath?.let { File(path, it) }
+                    if (changed != null && (event and (FileObserver.CREATE or FileObserver.MOVED_TO)) != 0 && changed.isDirectory) {
+                        observeTree(changed, depth + 1)
                     }
+                    onChanged()
                 }
                 observers[path] = observer
                 runCatching { observer.startWatching() }
