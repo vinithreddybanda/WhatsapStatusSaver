@@ -70,6 +70,7 @@ import ui.feice.mochi.ios.MochiIosTheme
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.MochiPageTransition
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold

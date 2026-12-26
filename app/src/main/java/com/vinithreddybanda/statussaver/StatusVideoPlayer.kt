@@ -42,7 +42,6 @@ import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.theme.MochiTheme
 
 private enum class DragMode { Pending, Seek, Brightness, Volume }
@@ -248,7 +247,6 @@ fun StatusVideoPlayer(media: StatusMedia) {
             factory = {
                 PlayerView(it).apply {
                     useController = false
-                    keepContentOnPlayerReset = true
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
                     setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
                     this.player = player
