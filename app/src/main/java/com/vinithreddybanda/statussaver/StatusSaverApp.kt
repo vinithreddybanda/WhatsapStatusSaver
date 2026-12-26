@@ -27,6 +27,7 @@ import androidx.compose.foundation.gestures.rememberTransformableState
 import androidx.compose.foundation.gestures.transformable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
@@ -93,7 +94,6 @@ import ui.feice.mochi.navigation.MochiPageTransition
 import ui.feice.mochi.navigation.MochiTabScaffold
 import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
-import ui.feice.mochi.navigation.MochiLazyGridLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
@@ -328,6 +328,11 @@ fun StatusSaverApp() {
                     "about" -> AboutPage(onBack = { navigator.pop() })
                     else -> StatusHome(
                         media = filteredMedia(media, selectedTab, savedUris),
+                        onRefresh = {
+                            media = withContext(Dispatchers.IO) {
+                                StatusRepository(context).scan(folders)
+                            }
+                        },
                         selectedTab = selectedTab,
                         onTabSelected = { selectedTab = it },
                         columns = columns,
@@ -468,6 +473,7 @@ private fun AccessPage(onChooseFolder: () -> Unit) {
 @Composable
 private fun StatusHome(
     media: List<StatusMedia>,
+    onRefresh: suspend () -> Unit,
     selectedTab: Int,
     onTabSelected: (Int) -> Unit,
     columns: Int,
@@ -520,6 +526,7 @@ private fun StatusHome(
             GalleryPage(
                 title = listOf("All statuses", "Images", "Videos", "Saved")[page],
                 media = media,
+                onRefresh = onRefresh,
                 columns = columns,
                 onColumnsChanged = onColumnsChanged,
                 onOpen = onOpen,
@@ -532,15 +539,16 @@ private fun StatusHome(
 private fun GalleryPage(
     title: String,
     media: List<StatusMedia>,
+    onRefresh: suspend () -> Unit,
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
     onOpen: (StatusMedia, String) -> Unit,
     onAddFolder: () -> Unit,
 ) {
     val currentColumns by rememberUpdatedState(columns)
-    MochiLazyGridLargeTitleScaffold(
+    val rows = remember(media, columns) { media.chunked(columns) }
+    MochiLazyLargeTitleScaffold(
         title = title,
-        columns = GridCells.Fixed(columns),
         modifier = Modifier.fillMaxSize().pointerInput(Unit) {
             awaitEachGesture {
                 awaitFirstDown(requireUnconsumed = false)
@@ -555,8 +563,7 @@ private fun GalleryPage(
                         } else {
                             -((1f / accumulatedZoom - 1f) * 3f).roundToInt()
                         }
-                        val targetColumns = (startingColumns - columnDelta).coerceIn(2, 6)
-                        if (targetColumns != currentColumns) onColumnsChanged(targetColumns)
+                        onColumnsChanged((startingColumns - columnDelta).coerceIn(2, 6))
                         event.changes.forEach { it.consume() }
                     }
                 } while (event.changes.any { it.pressed })
@@ -567,9 +574,10 @@ private fun GalleryPage(
                 MochiLucideIcon("folder-plus")
             }
         },
+        onRefresh = onRefresh,
     ) {
         if (media.isEmpty()) {
-            item(span = { GridItemSpan(maxLineSpan) }) {
+            item(key = "empty-statuses") {
                 Box(
                     Modifier.fillMaxWidth().height(320.dp),
                     contentAlignment = Alignment.Center,
@@ -581,7 +589,7 @@ private fun GalleryPage(
                             tint = MochiTheme.colorScheme.onSurfaceVariant,
                         )
                         Spacer(Modifier.height(14.dp))
-                        Text("No statuses found", style = MochiTheme.textStyles.titleLarge)
+                        Text("No statuses found", style = MochiTheme.textStyles.titleLarge.emphasized())
                         Spacer(Modifier.height(6.dp))
                         Text(
                             "Choose a WhatsApp Media or .Statuses folder in Settings.",
@@ -592,16 +600,31 @@ private fun GalleryPage(
                 }
             }
         } else {
-            items(media, key = { it.uri.toString() }) { item ->
-                val sourceKey = "$title:${item.uri}"
-                StatusTile(item = item, sourceKey = sourceKey, onClick = { onOpen(item, sourceKey) })
+            items(rows, key = { row -> row.first().uri.toString() }) { row ->
+                Row(
+                    Modifier.fillMaxWidth().padding(horizontal = 1.5.dp),
+                    horizontalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    row.forEach { item ->
+                        val sourceKey = "${title}:${item.uri}"
+                        StatusTile(
+                            item = item,
+                            sourceKey = sourceKey,
+                            onClick = { onOpen(item, sourceKey) },
+                            modifier = Modifier.weight(1f),
+                        )
+                    }
+                    repeat(columns - row.size) {
+                        Spacer(Modifier.weight(1f))
+                    }
+                }
             }
         }
     }
 }
 
 @Composable
-private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit) {
+private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit, modifier: Modifier = Modifier) {
     val context = androidx.compose.ui.platform.LocalContext.current
     val menuItems = remember(item) {
         persistentListOf(
@@ -643,7 +666,7 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
         },
     ) {
         Box(
-            Modifier.fillMaxWidth()
+            modifier.fillMaxWidth()
                 .aspectRatio(0.78f)
                 .mochiNavSource(
                     key = sourceKey,
