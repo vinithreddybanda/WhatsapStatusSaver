@@ -126,7 +126,7 @@ private val GeistFamily = FontFamily(
 
 private fun geistTextStyles(): MochiTextStyles {
     val base = defaultTextStyles()
-    fun TextStyle.geist() = copy(fontFamily = GeistFamily)
+    fun TextStyle.geist() = copy(fontFamily = GeistFamily, fontWeight = FontWeight.Bold)
     return base.copy(
         displayLarge = base.displayLarge.geist(),
         displayMedium = base.displayMedium.geist(),
