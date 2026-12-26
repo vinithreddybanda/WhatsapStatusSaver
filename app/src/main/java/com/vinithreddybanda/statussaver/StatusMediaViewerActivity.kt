@@ -21,6 +21,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
 import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
+import com.vinithreddybanda.statussaver.data.StatusRepository
 import java.text.DateFormat
 import java.util.Date
 import ui.feice.mochi.basic.MochiSheet
@@ -69,7 +70,11 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 textStyles = geistTextStyles(),
             ) {
                 var active by remember { mutableStateOf(initial) }
-                val queue = remember { mediaQueueFromIntent(intent, initial) }
+                var queue by remember { mutableStateOf(listOf(initial)) }
+                LaunchedEffect(initial.uri) {
+                    val scanned = StatusRepository().scan()
+                    queue = if (scanned.any { it.uri == initial.uri }) scanned else listOf(initial) + scanned
+                }
                 val preferences = remember {
                     getSharedPreferences("status_saver", Context.MODE_PRIVATE)
                 }
@@ -150,24 +155,13 @@ class StatusMediaViewerActivity : ComponentActivity() {
         private const val EXTRA_MIME = "status.viewer.mime"
         private const val EXTRA_MODIFIED = "status.viewer.modified"
         private const val EXTRA_SIZE = "status.viewer.size"
-        private const val EXTRA_QUEUE_URIS = "status.viewer.queue.uris"
-        private const val EXTRA_QUEUE_NAMES = "status.viewer.queue.names"
-        private const val EXTRA_QUEUE_MIMES = "status.viewer.queue.mimes"
-        private const val EXTRA_QUEUE_MODIFIED = "status.viewer.queue.modified"
-        private const val EXTRA_QUEUE_SIZES = "status.viewer.queue.sizes"
-
-        fun intent(context: Context, media: StatusMedia, queue: List<StatusMedia>): Intent =
+        fun intent(context: Context, media: StatusMedia): Intent =
             Intent(context, StatusMediaViewerActivity::class.java).apply {
                 putExtra(EXTRA_URI, media.uri.toString())
                 putExtra(EXTRA_NAME, media.name)
                 putExtra(EXTRA_MIME, media.mimeType)
                 putExtra(EXTRA_MODIFIED, media.modifiedAt)
                 putExtra(EXTRA_SIZE, media.size)
-                putStringArrayListExtra(EXTRA_QUEUE_URIS, ArrayList(queue.map { it.uri.toString() }))
-                putStringArrayListExtra(EXTRA_QUEUE_NAMES, ArrayList(queue.map { it.name }))
-                putStringArrayListExtra(EXTRA_QUEUE_MIMES, ArrayList(queue.map { it.mimeType }))
-                putExtra(EXTRA_QUEUE_MODIFIED, queue.map { it.modifiedAt }.toLongArray())
-                putExtra(EXTRA_QUEUE_SIZES, queue.map { it.size }.toLongArray())
             }
 
         private fun mediaFromIntent(intent: Intent): StatusMedia? {
@@ -180,20 +174,6 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 modifiedAt = intent.getLongExtra(EXTRA_MODIFIED, 0L),
                 size = intent.getLongExtra(EXTRA_SIZE, 0L),
             )
-        }
-
-        private fun mediaQueueFromIntent(intent: Intent, initial: StatusMedia): List<StatusMedia> {
-            val uris = intent.getStringArrayListExtra(EXTRA_QUEUE_URIS).orEmpty()
-            val names = intent.getStringArrayListExtra(EXTRA_QUEUE_NAMES).orEmpty()
-            val mimes = intent.getStringArrayListExtra(EXTRA_QUEUE_MIMES).orEmpty()
-            val modified = intent.getLongArrayExtra(EXTRA_QUEUE_MODIFIED) ?: longArrayOf()
-            val sizes = intent.getLongArrayExtra(EXTRA_QUEUE_SIZES) ?: longArrayOf()
-            val items = uris.mapIndexedNotNull { index, raw ->
-                val uri = Uri.parse(raw)
-                val name = names.getOrNull(index) ?: uri.lastPathSegment ?: "Media"
-                StatusMedia(uri, name, mimes.getOrNull(index) ?: mimeFor(name), modified.getOrElse(index) { 0L }, sizes.getOrElse(index) { 0L })
-            }
-            return if (items.any { it.uri == initial.uri }) items else listOf(initial) + items
         }
 
         private fun mimeFor(name: String): String = when (name.substringAfterLast('.', "").lowercase()) {
