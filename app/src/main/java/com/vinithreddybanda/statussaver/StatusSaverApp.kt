@@ -446,19 +446,7 @@ private fun MediaDetailPage(
     isSaved: Boolean,
 ) {
     var drag by remember { mutableFloatStateOf(0f) }
-    Column(
-        Modifier.fillMaxSize().background(Color.Black).pointerInput(media.uri) {
-            detectHorizontalDragGestures(
-                onHorizontalDrag = { _, amount -> drag += amount },
-                onDragEnd = {
-                    if (drag < -70f) onNext(1)
-                    if (drag > 70f) onNext(-1)
-                    drag = 0f
-                },
-                onDragCancel = { drag = 0f },
-            )
-        },
-    ) {
+    Column(Modifier.fillMaxSize().background(Color.Black)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -480,7 +468,17 @@ private fun MediaDetailPage(
                 AsyncImage(
                     model = media.uri,
                     contentDescription = media.name,
-                    modifier = Modifier.fillMaxSize().graphicsLayerCompat(zoom).transformable(zoomState),
+                    modifier = Modifier.fillMaxSize().graphicsLayerCompat(zoom).transformable(zoomState).pointerInput(media.uri) {
+                        detectHorizontalDragGestures(
+                            onHorizontalDrag = { _, amount -> drag += amount },
+                            onDragEnd = {
+                                if (drag < -70f) onNext(1)
+                                if (drag > 70f) onNext(-1)
+                                drag = 0f
+                            },
+                            onDragCancel = { drag = 0f },
+                        )
+                    },
                     contentScale = androidx.compose.ui.layout.ContentScale.Fit,
                 )
             }
