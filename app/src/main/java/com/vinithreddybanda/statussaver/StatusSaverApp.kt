@@ -349,7 +349,7 @@ fun StatusSaverApp() {
                         onColumnsChanged = { columns = it },
                         onOpen = { item ->
                             val queue = filteredMedia(media, selectedTab, savedUris)
-                            context.startActivity(StatusMediaViewerActivity.intent(context, item, queue))
+                            context.startActivity(StatusMediaViewerActivity.intent(context, item))
                             (context as? android.app.Activity)?.overridePendingTransition(0, 0)
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
