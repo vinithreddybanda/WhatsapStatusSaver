@@ -403,7 +403,7 @@ private fun StatusHome(
     onTabSelected: (Int) -> Unit,
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
-    onOpen: (StatusMedia) -> Unit,
+    onOpen: (StatusMedia, String) -> Unit,
     onAddFolder: () -> Unit,
     darkMode: Boolean,
     onDarkModeChanged: (Boolean) -> Unit,
