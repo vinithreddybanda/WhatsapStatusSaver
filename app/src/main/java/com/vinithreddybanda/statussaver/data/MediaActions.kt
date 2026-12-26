@@ -9,6 +9,20 @@ import android.os.Environment
 import android.provider.MediaStore
 
 object MediaActions {
+    fun saveToTree(context: Context, media: StatusMedia, treeUri: Uri): Uri? {
+        val root = androidx.documentfile.provider.DocumentFile.fromTreeUri(context, treeUri) ?: return null
+        val destination = root.createFile(media.mimeType, media.name) ?: return null
+        return try {
+            context.contentResolver.openInputStream(media.uri)?.use { input ->
+                context.contentResolver.openOutputStream(destination.uri)?.use { output -> input.copyTo(output) }
+            } ?: throw IllegalStateException("Unable to read source media")
+            destination.uri
+        } catch (error: Exception) {
+            destination.delete()
+            throw error
+        }
+    }
+
     fun share(context: Context, media: StatusMedia, whatsappOnly: Boolean = false) {
         val intent = Intent(Intent.ACTION_SEND).apply {
             type = media.mimeType
