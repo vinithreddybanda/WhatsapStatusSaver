@@ -125,7 +125,7 @@ import ui.feice.mochi.theme.emphasized
 
 private const val PREFS = "status_saver"
 
-private val GeistSansBold = FontFamily(Font(R.font.geist, weight = FontWeight.Bold))
+private val GeistSansBold = FontFamily(Font(R.font.geist_sans_bold, weight = FontWeight.Bold))
 
 private fun geistTextStyles(): MochiTextStyles {
     val base = defaultTextStyles()
