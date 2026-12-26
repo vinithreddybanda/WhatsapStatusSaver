@@ -1,7 +1,13 @@
 package com.vinithreddybanda.statussaver
 
+import android.Manifest
 import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
 import android.net.Uri
+import android.os.Build
+import android.os.Environment
+import android.provider.Settings
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -61,6 +67,8 @@ import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.basic.mochiSheetBackdrop
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
+import ui.feice.mochi.effect.glass.MochiGlass
+import ui.feice.mochi.effect.glass.MochiGlassStyle
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -80,6 +88,9 @@ import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiMaterials
+import ui.feice.mochi.theme.MochiScrollEdge
+import ui.feice.mochi.theme.MochiTopBarStyle
 import ui.feice.mochi.theme.MochiTheme
 import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.MochiTextStyles
@@ -136,7 +147,8 @@ fun StatusSaverApp() {
     }
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", true)) }
     var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
-    var onboardingPage by remember { mutableIntStateOf(if (folders.isEmpty()) 0 else 2) }
+    var hasStorageAccess by remember { mutableStateOf(checkStorageAccess(context)) }
+    var onboardingPage by remember { mutableIntStateOf(if (hasStorageAccess) 2 else 0) }
     var selectedTab by remember { mutableIntStateOf(0) }
     var columns by remember { mutableIntStateOf(3) }
     var media by remember { mutableStateOf<List<StatusMedia>>(emptyList()) }
@@ -146,6 +158,33 @@ fun StatusSaverApp() {
     }
     val infoSheetState = rememberSaveableMochiSheetState()
     val navigator = rememberMochiNavigator("home")
+
+    val storageSettingsLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.StartActivityForResult(),
+    ) {
+        hasStorageAccess = checkStorageAccess(context)
+        if (hasStorageAccess) onboardingPage = 2
+    }
+    val legacyStorageLauncher = rememberLauncherForActivityResult(
+        ActivityResultContracts.RequestPermission(),
+    ) { granted ->
+        hasStorageAccess = granted
+        if (granted) onboardingPage = 2
+    }
+    val requestStorageAccess = {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            val intent = Intent(Settings.ACTION_MANAGE_APP_ALL_FILES_ACCESS_PERMISSION).apply {
+                data = Uri.parse("package:${context.packageName}")
+            }
+            try {
+                storageSettingsLauncher.launch(intent)
+            } catch (_: Exception) {
+                storageSettingsLauncher.launch(Intent(Settings.ACTION_MANAGE_ALL_FILES_ACCESS_PERMISSION))
+            }
+        } else {
+            legacyStorageLauncher.launch(Manifest.permission.READ_EXTERNAL_STORAGE)
+        }
+    }
 
     val saveFolderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -192,8 +231,8 @@ fun StatusSaverApp() {
         textStyles = geistTextStyles(),
     ) {
         when (onboardingPage) {
-            0 -> WelcomePage(onContinue = { onboardingPage = 1 })
-            1 -> AccessPage(onChooseFolder = { folderPicker.launch(null) })
+            0 -> WelcomePage(onContinue = { requestStorageAccess() })
+            1 -> AccessPage(onChooseFolder = { requestStorageAccess() })
             else -> MochiNavHost(
                 navigator = navigator,
                 modifier = Modifier.fillMaxSize(),
@@ -778,3 +817,11 @@ private fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000 -> "${"%.1f".format(bytes / 1_000f)} KB"
     else -> "$bytes B"
 }
+
+
+private fun checkStorageAccess(context: Context): Boolean =
+    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) Environment.isExternalStorageManager()
+    else androidx.core.content.ContextCompat.checkSelfPermission(
+        context,
+        Manifest.permission.READ_EXTERNAL_STORAGE,
+    ) == PackageManager.PERMISSION_GRANTED
