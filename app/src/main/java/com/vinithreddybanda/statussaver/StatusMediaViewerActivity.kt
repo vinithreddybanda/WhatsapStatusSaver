@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.Intent
 import android.net.Uri
 import android.os.Bundle
-import android.view.WindowManager
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
@@ -50,8 +49,6 @@ class StatusMediaViewerActivity : ComponentActivity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         mochiEnableEdgeToEdge()
         super.onCreate(savedInstanceState)
-        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-
         val initial = mediaFromIntent(intent) ?: run {
             finish()
             return
@@ -61,7 +58,7 @@ class StatusMediaViewerActivity : ComponentActivity() {
         setContent {
             val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
             MochiIosTheme(
-                isDark = isSystemInDarkTheme(),
+                isDark = if (preferencesHasDarkOverride()) getSharedPreferences("status_saver", Context.MODE_PRIVATE).getBoolean("dark_mode", false) else isSystemInDarkTheme(),
                 pureBlackDark = true,
                 glass = true,
                 blur = true,
@@ -156,6 +153,10 @@ class StatusMediaViewerActivity : ComponentActivity() {
             }
         }
     }
+
+
+    private fun preferencesHasDarkOverride(): Boolean =
+        getSharedPreferences("status_saver", Context.MODE_PRIVATE).contains("dark_mode")
 
     companion object {
         private const val EXTRA_URI = "status.viewer.uri"
