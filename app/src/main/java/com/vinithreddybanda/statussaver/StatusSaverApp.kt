@@ -6,63 +6,109 @@ import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
-import androidx.compose.foundation.gestures.detectHorizontalDragGestures
-import androidx.compose.foundation.gestures.rememberTransformableState
-import androidx.compose.foundation.gestures.transformable
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
 import androidx.compose.foundation.lazy.grid.items
-import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.input.pointer.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.TextStyle
+import androidx.compose.ui.text.font.Font
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import coil.compose.AsyncImage
+import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.res.Font
 import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
 import com.vinithreddybanda.statussaver.data.StatusRepository
+import java.text.DateFormat
+import java.util.Date
 import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
-import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiButton
 import ui.feice.mochi.basic.MochiSheet
-import ui.feice.mochi.basic.mochiSheetBackdrop
-import ui.feice.mochi.basic.rememberSaveableMochiSheetState
-import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.basic.MochiSlider
-import ui.feice.mochi.basic.MochiSwitch
 import ui.feice.mochi.basic.MochiTabBar
 import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.Text
+import ui.feice.mochi.basic.mochiSheetBackdrop
+import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
+import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.ios.MochiIosTheme
+import ui.feice.mochi.list.MochiListRow
+import ui.feice.mochi.list.MochiListSection
 import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.navigation.rememberMochiNavigator
-import java.text.DateFormat
-import java.util.Date
+import ui.feice.mochi.shape.MochiRoundedRectangle
+import ui.feice.mochi.theme.MochiDefaults
+import ui.feice.mochi.theme.MochiTheme
+import ui.feice.mochi.theme.defaultTextStyles
+import ui.feice.mochi.theme.MochiTextStyles
+import ui.feice.mochi.theme.emphasized
 
 private const val PREFS = "status_saver"
 private const val FOLDERS = "status_folders"
 
+private val GeistFamily = FontFamily(Font(R.font.geist, weight = FontWeight.Normal))
+
+private fun geistTextStyles(): MochiTextStyles {
+    val base = defaultTextStyles()
+    fun TextStyle.geist() = copy(fontFamily = GeistFamily)
+    return base.copy(
+        displayLarge = base.displayLarge.geist(),
+        displayMedium = base.displayMedium.geist(),
+        displaySmall = base.displaySmall.geist(),
+        headlineLarge = base.headlineLarge.geist(),
+        headlineMedium = base.headlineMedium.geist(),
+        headlineSmall = base.headlineSmall.geist(),
+        titleLarge = base.titleLarge.geist(),
+        titleMedium = base.titleMedium.geist(),
+        titleSmall = base.titleSmall.geist(),
+        bodyLarge = base.bodyLarge.geist(),
+        bodyMedium = base.bodyMedium.geist(),
+        bodySmall = base.bodySmall.geist(),
+        labelLarge = base.labelLarge.geist(),
+        labelMedium = base.labelMedium.geist(),
+        labelSmall = base.labelSmall.geist(),
+        largeTitle = base.largeTitle.geist(),
+        navTitle = base.navTitle.geist(),
+        body = base.body.geist(),
+        subhead = base.subhead.geist(),
+        footnote = base.footnote.geist(),
+    )
+}
+
 @Composable
 fun StatusSaverApp() {
-    val context = LocalContext.current
+    val context = androidx.compose.ui.platform.LocalContext.current
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     var folders by remember {
         mutableStateOf(prefs.getStringSet(FOLDERS, emptySet())?.toSet() ?: emptySet())
@@ -84,7 +130,13 @@ fun StatusSaverApp() {
         contract = ActivityResultContracts.OpenDocumentTree(),
     ) { uri: Uri? ->
         if (uri != null) {
-            runCatching { context.contentResolver.takePersistableUriPermission(uri, android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION) }
+            runCatching {
+                context.contentResolver.takePersistableUriPermission(
+                    uri,
+                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION or
+                        android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION,
+                )
+            }
             saveFolderUri = uri.toString()
             prefs.edit().putString("save_folder", saveFolderUri).apply()
         }
@@ -112,7 +164,12 @@ fun StatusSaverApp() {
         }
     }
 
-    MochiIosTheme(isDark = darkMode, glass = true, blur = true) {
+    MochiIosTheme(
+        isDark = darkMode,
+        glass = true,
+        blur = true,
+        textStyles = geistTextStyles(),
+    ) {
         when (onboardingPage) {
             0 -> WelcomePage(onContinue = { onboardingPage = 1 })
             1 -> AccessPage(onChooseFolder = { folderPicker.launch(null) })
@@ -128,51 +185,54 @@ fun StatusSaverApp() {
                             val visible = filteredMedia(media, selectedTab, savedUris)
                             val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
                             Box(Modifier.fillMaxSize().mochiSheetBackdrop(infoSheetState)) {
-                            MediaDetailPage(
-                                media = active,
-                                onBack = { navigator.pop() },
-                                onNext = { delta ->
-                                    val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
-                                    visible.getOrNull(next)?.let { selectedMedia = it }
-                                },
-                                onDownload = {
-                                    runCatching {
-                                        saveFolderUri?.let { MediaActions.saveToTree(context, active, Uri.parse(it)) }
-                                            ?: MediaActions.saveToGallery(context, active)
-                                    }.onSuccess {
-                                        Toast.makeText(context, "Saved to selected location", Toast.LENGTH_SHORT).show()
-                                    }.onFailure {
-                                        Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show()
-                                    }
-                                },
-                                onShare = { MediaActions.share(context, active) },
-                                onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
-                                onInfo = { infoSheetState.show() },
-                                onSave = {
-                                    savedUris = if (active.uri.toString() in savedUris) {
-                                        savedUris - active.uri.toString()
-                                    } else {
-                                        savedUris + active.uri.toString()
-                                    }
-                                    prefs.edit().putStringSet("saved_media", savedUris).apply()
-                                },
-                                isSaved = active.uri.toString() in savedUris,
-                            )
+                                MediaDetailPage(
+                                    media = active,
+                                    onBack = { navigator.pop() },
+                                    onNext = { delta ->
+                                        val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
+                                        visible.getOrNull(next)?.let { selectedMedia = it }
+                                    },
+                                    onDownload = {
+                                        runCatching {
+                                            saveFolderUri?.let {
+                                                MediaActions.saveToTree(context, active, Uri.parse(it))
+                                            } ?: MediaActions.saveToGallery(context, active)
+                                        }.onSuccess {
+                                            Toast.makeText(context, "Saved", Toast.LENGTH_SHORT).show()
+                                        }.onFailure {
+                                            Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show()
+                                        }
+                                    },
+                                    onShare = { MediaActions.share(context, active) },
+                                    onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
+                                    onInfo = { infoSheetState.show() },
+                                    onSave = {
+                                        savedUris = if (active.uri.toString() in savedUris) {
+                                            savedUris - active.uri.toString()
+                                        } else {
+                                            savedUris + active.uri.toString()
+                                        }
+                                        prefs.edit().putStringSet("saved_media", savedUris).apply()
+                                    },
+                                    isSaved = active.uri.toString() in savedUris,
+                                )
                             }
-                            MochiSheet(
-                                state = infoSheetState,
-                                onDismiss = { },
-                            ) {
+                            MochiSheet(state = infoSheetState, onDismiss = {}) {
                                 Column(
-                                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
-                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 22.dp),
+                                    verticalArrangement = Arrangement.spacedBy(8.dp),
                                 ) {
-                                    Text(active.name, style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineSmall)
-                                    Text("Date and time")
-                                    Text(DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)))
-                                    Text("File size")
-                                    Text(formatBytes(active.size))
-                                    Text(active.mimeType)
+                                    Text(active.name, style = MochiTheme.textStyles.titleLarge.emphasized())
+                                    Text(
+                                        DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)),
+                                        style = MochiTheme.textStyles.bodyMedium,
+                                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                                    )
+                                    Text(
+                                        formatBytes(active.size) + "  ·  " + active.mimeType,
+                                        style = MochiTheme.textStyles.footnote,
+                                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                                    )
                                 }
                             }
                         }
@@ -186,7 +246,7 @@ fun StatusSaverApp() {
                         onColumnsChanged = { columns = it },
                         onOpen = {
                             selectedMedia = it
-                            navigator.push("detail")
+                            navigator.push("detail", from = it.uri.toString())
                         },
                         onAddFolder = { folderPicker.launch(null) },
                         darkMode = darkMode,
@@ -231,16 +291,38 @@ private fun filteredMedia(
 
 @Composable
 private fun WelcomePage(onContinue: () -> Unit) {
-    Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+    val scroll = rememberScrollState()
+    BoxWithConstraints(
+        Modifier.fillMaxSize().background(MochiDefaults.groupedBackground()).systemBarsPadding(),
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Hello.", style = ui.feice.mochi.theme.MochiTheme.textStyles.displayLarge)
-            Text("A quieter place for the moments shared with you.")
-        }
-        MochiButton(onClick = onContinue, modifier = Modifier.fillMaxWidth()) {
-            Text("Continue")
+        Column(
+            Modifier.fillMaxWidth()
+                .heightIn(min = maxHeight)
+                .verticalScroll(scroll)
+                .padding(horizontal = 24.dp, vertical = 28.dp),
+            horizontalAlignment = Alignment.CenterHorizontally,
+            verticalArrangement = Arrangement.Center,
+        ) {
+            HandwrittenHello(
+                color = MochiTheme.colorScheme.primary,
+                modifier = Modifier.fillMaxWidth().height(112.dp),
+            )
+            Spacer(Modifier.height(22.dp))
+            Text(
+                "Keep the moments.",
+                style = MochiTheme.textStyles.largeTitle,
+                color = MochiTheme.colorScheme.onSurface,
+            )
+            Spacer(Modifier.height(8.dp))
+            Text(
+                "Your WhatsApp photos and videos, together in one quiet place.",
+                style = MochiTheme.textStyles.bodyLarge,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+            )
+            Spacer(Modifier.height(34.dp))
+            MochiButton(onClick = onContinue, modifier = Modifier.fillMaxWidth(), minHeight = 54.dp) {
+                Text("Continue")
+            }
         }
     }
 }
@@ -248,15 +330,40 @@ private fun WelcomePage(onContinue: () -> Unit) {
 @Composable
 private fun AccessPage(onChooseFolder: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(horizontal = 28.dp, vertical = 48.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+        Modifier.fillMaxSize()
+            .background(MochiDefaults.groupedBackground())
+            .systemBarsPadding()
+            .verticalScroll(rememberScrollState())
+            .padding(horizontal = 24.dp, vertical = 28.dp),
+        verticalArrangement = Arrangement.Center,
     ) {
-        Column(verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Text("Your statuses.", style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineLarge)
-            Text("Choose the WhatsApp Statuses folder to view images and videos saved on this device. Your media stays local.")
-            Text("You can add WhatsApp Business or a cloned WhatsApp folder later in Settings.")
+        Text("Your statuses.", style = MochiTheme.textStyles.largeTitle)
+        Spacer(Modifier.height(10.dp))
+        Text(
+            "Choose the WhatsApp Media folder that contains .Statuses. Access stays on this device and can be changed later.",
+            style = MochiTheme.textStyles.bodyLarge,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(28.dp))
+        MochiListSection {
+            MochiListRow(
+                "WhatsApp",
+                subtitle = "Images and videos from your status folder",
+                leading = { MochiLucideIcon("message-circle", modifier = Modifier.size(22.dp)) },
+            )
+            MochiListRow(
+                "Business and cloned apps",
+                subtitle = "Additional folders can be added later in Settings",
+                leading = { MochiLucideIcon("folders", modifier = Modifier.size(22.dp)) },
+            )
+            MochiListRow(
+                "Private by design",
+                subtitle = "No uploads. No background scanning outside folders you select.",
+                leading = { MochiLucideIcon("shield-check", modifier = Modifier.size(22.dp)) },
+            )
         }
-        MochiButton(onClick = onChooseFolder, modifier = Modifier.fillMaxWidth()) {
+        Spacer(Modifier.height(28.dp))
+        MochiButton(onClick = onChooseFolder, modifier = Modifier.fillMaxWidth(), minHeight = 54.dp) {
             Text("Choose status folder")
         }
     }
@@ -289,19 +396,29 @@ private fun StatusHome(
             MochiTabItem("Settings", icon = { tint -> MochiLucideIcon("settings", tint = tint) }),
         )
     }
-    Box(Modifier.fillMaxSize()) {
+    Box(
+        Modifier.fillMaxSize()
+            .background(MochiDefaults.groupedBackground())
+            .mochiBackdropSource(backdrop),
+    ) {
         Column(
             Modifier.fillMaxSize()
-                .mochiBackdropSource(backdrop)
-                .padding(horizontal = 20.dp)
-                .padding(top = 26.dp, bottom = 96.dp),
+                .systemBarsPadding()
+                .padding(horizontal = 18.dp),
         ) {
-            AnimatedContent(targetState = selectedTab, transitionSpec = {
-                (androidx.compose.animation.fadeIn(spring()) + androidx.compose.animation.slideInVertically { it / 12 }) togetherWith
-                    (androidx.compose.animation.fadeOut(spring()) + androidx.compose.animation.slideOutVertically { -it / 12 })
-            }, label = "tab-content") { page ->
-                when (page) {
-                    4 -> SettingsPage(
+            Spacer(Modifier.height(12.dp))
+            AnimatedContent(
+                targetState = selectedTab,
+                transitionSpec = {
+                    (fadeIn(spring(dampingRatio = 0.9f, stiffness = 360f)) +
+                        slideInHorizontally { it / 18 }) togetherWith
+                        (fadeOut(spring(dampingRatio = 1f, stiffness = 420f)) +
+                            slideOutHorizontally { -it / 24 })
+                },
+                label = "main-content",
+            ) { page ->
+                if (page == 4) {
+                    SettingsPage(
                         darkMode = darkMode,
                         onDarkModeChanged = onDarkModeChanged,
                         folderCount = folderCount,
@@ -311,8 +428,9 @@ private fun StatusHome(
                         onClearFolders = onClearFolders,
                         onAbout = onAbout,
                     )
-                    else -> GalleryPage(
-                        title = listOf("All", "Images", "Videos", "Saved")[page],
+                } else {
+                    GalleryPage(
+                        title = listOf("All statuses", "Images", "Videos", "Saved")[page],
                         media = media,
                         columns = columns,
                         onColumnsChanged = onColumnsChanged,
@@ -327,7 +445,9 @@ private fun StatusHome(
                 onSelect = onTabSelected,
                 items = tabItems,
                 behavior = MochiTabBarDefaults.iconOnlyBehavior(),
-                modifier = Modifier.align(Alignment.BottomCenter).padding(horizontal = 18.dp, vertical = 12.dp),
+                modifier = Modifier.align(Alignment.BottomCenter)
+                    .navigationBarsPadding()
+                    .padding(horizontal = 18.dp, vertical = 10.dp),
                 backdrop = backdrop,
             )
         }
@@ -343,40 +463,68 @@ private fun GalleryPage(
     onOpen: (StatusMedia) -> Unit,
 ) {
     Column(Modifier.fillMaxSize()) {
-        Text(title, style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineLarge)
-        Spacer(Modifier.height(14.dp))
         Row(
-            Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.spacedBy(8.dp),
+            Modifier.fillMaxWidth().padding(bottom = 8.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("${media.size} items", modifier = Modifier.weight(1f))
-            (2..6).forEach { count ->
-                Text(
-                    count.toString(),
-                    modifier = Modifier.clip(RoundedCornerShape(50)).clickable { onColumnsChanged(count) }
-                        .background(if (count == columns) Color.Gray.copy(alpha = 0.28f) else Color.Transparent)
-                        .padding(horizontal = 9.dp, vertical = 6.dp),
-                )
-            }
+            Text(title, style = MochiTheme.textStyles.largeTitle, modifier = Modifier.weight(1f))
+            Text(
+                media.size.toString(),
+                style = MochiTheme.textStyles.bodyMedium,
+                color = MochiTheme.colorScheme.onSurfaceVariant,
+            )
         }
-        Spacer(Modifier.height(12.dp))
+        Text(
+            "Pinch the grid to change its density",
+            style = MochiTheme.textStyles.footnote,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
+        Spacer(Modifier.height(14.dp))
         if (media.isEmpty()) {
-            Column(
-                Modifier.fillMaxSize(),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.Center,
-            ) {
-                Text("No statuses found")
-                Text("Choose a WhatsApp Media or .Statuses folder in Settings.")
+            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    MochiLucideIcon(
+                        "images",
+                        modifier = Modifier.size(34.dp),
+                        tint = MochiTheme.colorScheme.onSurfaceVariant,
+                    )
+                    Spacer(Modifier.height(14.dp))
+                    Text("No statuses found", style = MochiTheme.textStyles.titleLarge)
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        "Choose a WhatsApp Media or .Statuses folder in Settings.",
+                        style = MochiTheme.textStyles.bodyMedium,
+                        color = MochiTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         } else {
             LazyVerticalGrid(
                 columns = GridCells.Fixed(columns),
-                modifier = Modifier.fillMaxSize(),
-                contentPadding = PaddingValues(bottom = 24.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-                verticalArrangement = Arrangement.spacedBy(3.dp),
+                modifier = Modifier.fillMaxSize()
+                    .pointerInput(columns) {
+                        var accumulatedZoom = 1f
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                if (event.changes.count { it.pressed } >= 2) {
+                                    accumulatedZoom *= event.calculateZoom()
+                                    if (accumulatedZoom > 1.16f) {
+                                        onColumnsChanged((columns - 1).coerceAtLeast(2))
+                                        accumulatedZoom = 1f
+                                    } else if (accumulatedZoom < 0.86f) {
+                                        onColumnsChanged((columns + 1).coerceAtMost(6))
+                                        accumulatedZoom = 1f
+                                    }
+                                    event.changes.forEach { it.consume() }
+                                }
+                            } while (event.changes.any { it.pressed })
+                        }
+                    },
+                contentPadding = PaddingValues(bottom = 104.dp),
+                horizontalArrangement = Arrangement.spacedBy(7.dp),
+                verticalArrangement = Arrangement.spacedBy(7.dp),
             ) {
                 items(media, key = { it.uri.toString() }) { item ->
                     StatusTile(item = item, onClick = { onOpen(item) })
@@ -388,9 +536,18 @@ private fun GalleryPage(
 
 @Composable
 private fun StatusTile(item: StatusMedia, onClick: () -> Unit) {
+    val key = item.uri.toString()
     Box(
-        Modifier.fillMaxWidth().aspectRatio(1f).clip(RoundedCornerShape(5.dp))
-            .background(Color(0xFF202124)).clickable(onClick = onClick),
+        Modifier.fillMaxWidth()
+            .aspectRatio(0.78f)
+            .mochiNavSource(
+                key = key,
+                cornerRadius = 16.dp,
+                color = MochiTheme.colorScheme.surface,
+            )
+            .clip(MochiRoundedRectangle(16.dp))
+            .background(MochiTheme.colorScheme.surfaceVariant)
+            .clickable(onClick = onClick),
         contentAlignment = Alignment.Center,
     ) {
         if (!item.isVideo) {
@@ -398,10 +555,15 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit) {
                 model = item.uri,
                 contentDescription = item.name,
                 modifier = Modifier.fillMaxSize(),
-                contentScale = androidx.compose.ui.layout.ContentScale.Crop,
+                contentScale = ContentScale.Crop,
             )
         } else {
-            MochiLucideIcon("play", tint = Color.White, modifier = Modifier.size(28.dp))
+            Box(
+                Modifier.fillMaxSize().background(Color.Black.copy(alpha = 0.18f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                MochiLucideIcon("play", tint = Color.White, modifier = Modifier.size(30.dp))
+            }
         }
     }
 }
@@ -417,29 +579,49 @@ private fun SettingsPage(
     onClearFolders: () -> Unit,
     onAbout: () -> Unit,
 ) {
-    Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(22.dp)) {
-        Text("Settings", style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineLarge)
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Column(Modifier.weight(1f)) {
-                Text("Dark appearance")
-                Text("Use the iOS-style dark palette")
-            }
-            MochiSwitch(checked = darkMode, onCheckedChange = onDarkModeChanged)
+    Column(
+        Modifier.fillMaxSize().verticalScroll(rememberScrollState())
+            .padding(bottom = 112.dp),
+        verticalArrangement = Arrangement.spacedBy(22.dp),
+    ) {
+        Text("Settings", style = MochiTheme.textStyles.largeTitle)
+        MochiListSection {
+            MochiListRow(
+                "Dark appearance",
+                subtitle = "Use the dark iOS appearance",
+                trailing = {
+                    ui.feice.mochi.basic.MochiSwitch(
+                        checked = darkMode,
+                        onCheckedChange = onDarkModeChanged,
+                    )
+                },
+            )
         }
-        Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-            Text("Status folders")
-            Text("$folderCount folder(s) connected")
-            Text("Save location: " + (saveFolder ?: "DCIM / Status Saver"))
-            MochiButton(onClick = onChooseSaveFolder, modifier = Modifier.fillMaxWidth()) { Text("Choose save location") }
-            MochiButton(onClick = onAddFolder, modifier = Modifier.fillMaxWidth()) {
-                Text("Add WhatsApp / Business / cloned folder")
-            }
-            MochiButton(onClick = onClearFolders, modifier = Modifier.fillMaxWidth()) {
-                Text("Reset folder access")
-            }
+        MochiListSection {
+            MochiListRow(
+                "Status folders",
+                subtitle = "$folderCount connected",
+                trailing = {
+                    MochiBarIconButton(onClick = onAddFolder) {
+                        MochiLucideIcon("folder-plus")
+                    }
+                },
+            )
+            MochiListRow(
+                "Save destination",
+                subtitle = saveFolder?.let { "Custom folder selected" } ?: "DCIM / Status Saver",
+                trailing = {
+                    MochiBarIconButton(onClick = onChooseSaveFolder) {
+                        MochiLucideIcon("folder")
+                    }
+                },
+            )
+        }
+        MochiButton(onClick = onClearFolders, modifier = Modifier.fillMaxWidth()) {
+            Text("Reset folder access")
         }
         MochiButton(onClick = onAbout, modifier = Modifier.fillMaxWidth()) {
-            Text("About Status")
+            Text("About Status Saver")
         }
     }
 }
@@ -447,13 +629,25 @@ private fun SettingsPage(
 @Composable
 private fun AboutPage(onBack: () -> Unit) {
     Column(
-        Modifier.fillMaxSize().padding(24.dp),
+        Modifier.fillMaxSize().systemBarsPadding()
+            .padding(horizontal = 24.dp, vertical = 24.dp),
         verticalArrangement = Arrangement.spacedBy(18.dp),
     ) {
-        Text("About", style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineLarge)
-        Text("Status is a local WhatsApp media viewer. It reads only folders you explicitly choose and never uploads your media.")
-        Text("Built with Mochi Compose 0.7.0 and AndroidX Media3.")
-        MochiButton(onClick = onBack) { Text("Done") }
+        Text("About", style = MochiTheme.textStyles.largeTitle)
+        Text(
+            "Status Saver reads only the folders you choose. Your media stays on this device.",
+            style = MochiTheme.textStyles.bodyLarge,
+            color = MochiTheme.colorScheme.onSurfaceVariant,
+        )
+        MochiListSection {
+            MochiListRow("Interface", value = "Mochi Compose 0.7.0")
+            MochiListRow("Playback", value = "AndroidX Media3")
+            MochiListRow("Typeface", value = "Geist Sans")
+        }
+        Spacer(Modifier.weight(1f))
+        MochiButton(onClick = onBack, modifier = Modifier.fillMaxWidth()) {
+            Text("Done")
+        }
     }
 }
 
@@ -471,68 +665,105 @@ private fun MediaDetailPage(
 ) {
     var drag by remember { mutableFloatStateOf(0f) }
     val backdrop = rememberMochiBackdrop()
-    Column(Modifier.fillMaxSize().background(Color.Black).mochiBackdropSource(backdrop)) {
-        Row(
-            Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            MochiButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
-            Text(media.name, modifier = Modifier.weight(1f), maxLines = 1, overflow = TextOverflow.Ellipsis)
-            MochiButton(onClick = onSave) {
-                MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
-            }
-        }
-        Box(Modifier.weight(1f).fillMaxWidth(), contentAlignment = Alignment.Center) {
-            if (media.isVideo) {
-                StatusVideoPlayer(media)
-            } else {
-                var zoom by remember(media.uri) { mutableFloatStateOf(1f) }
-                val zoomState = rememberTransformableState { zoomChange, _, _ ->
-                    zoom = (zoom * zoomChange).coerceIn(1f, 5f)
-                }
-                AsyncImage(
-                    model = media.uri,
-                    contentDescription = media.name,
-                    modifier = Modifier.fillMaxSize().graphicsLayerCompat(zoom).transformable(zoomState).pointerInput(media.uri) {
-                        detectHorizontalDragGestures(
-                            onHorizontalDrag = { _, amount -> drag += amount },
-                            onDragEnd = {
-                                if (drag < -70f) onNext(1)
-                                if (drag > 70f) onNext(-1)
-                                drag = 0f
-                            },
-                            onDragCancel = { drag = 0f },
-                        )
+    Box(
+        Modifier.fillMaxSize()
+            .background(Color.Black)
+            .mochiBackdropSource(backdrop),
+    ) {
+        if (media.isVideo) {
+            StatusVideoPlayer(media)
+        } else {
+            AsyncImage(
+                model = media.uri,
+                contentDescription = media.name,
+                modifier = Modifier.fillMaxSize()
+                    .pointerInput(media.uri) {
+                        awaitEachGesture {
+                            awaitFirstDown(requireUnconsumed = false)
+                            do {
+                                val event = awaitPointerEvent()
+                                if (event.changes.size == 1 && event.changes.first().pressed) {
+                                    val delta = event.changes.first().positionChange().x
+                                    drag += delta
+                                }
+                            } while (event.changes.any { it.pressed })
+                            if (drag < -70f) onNext(1)
+                            if (drag > 70f) onNext(-1)
+                            drag = 0f
+                        }
                     },
-                    contentScale = androidx.compose.ui.layout.ContentScale.Fit,
-                )
-            }
+                contentScale = ContentScale.Fit,
+            )
         }
-        Box(
-            Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            contentAlignment = Alignment.Center,
-        ) {
+
+        CompositionLocalProvider(LocalMochiBackdrop provides backdrop) {
             MochiGlassCapsule(
                 backdrop = backdrop,
-                modifier = Modifier.wrapContentWidth(),
+                modifier = Modifier.align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 10.dp),
             ) {
                 Row(
-                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    Modifier.padding(horizontal = 6.dp, vertical = 4.dp),
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
-                    MochiBarIconButton(onClick = onDownload) { MochiLucideIcon("download") }
-                    MochiBarIconButton(onClick = onRepost) { MochiLucideIcon("message-circle") }
-                    MochiBarIconButton(onClick = onShare) { MochiLucideIcon("share-2") }
-                    MochiBarIconButton(onClick = onInfo) { MochiLucideIcon("info") }
+                    MochiBarIconButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
+                    Text(
+                        media.name,
+                        modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 6.dp),
+                        style = MochiTheme.textStyles.bodyMedium.emphasized(),
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                        color = Color.White,
+                    )
+                    MochiBarIconButton(onClick = onSave) {
+                        MochiLucideIcon(if (isSaved) "bookmark-check" else "bookmark")
+                    }
+                }
+            }
+
+            Column(
+                Modifier.align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .navigationBarsPadding()
+                    .padding(horizontal = 16.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                MochiGlassCapsule(backdrop = backdrop, modifier = Modifier.fillMaxWidth()) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
+                    ) {
+                        Text(
+                            media.name,
+                            style = MochiTheme.textStyles.titleMedium.emphasized(),
+                            color = Color.White,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis,
+                        )
+                        Text(
+                            DateFormat.getDateTimeInstance().format(Date(media.modifiedAt)) +
+                                "  ·  " + formatBytes(media.size),
+                            style = MochiTheme.textStyles.footnote,
+                            color = Color.White.copy(alpha = 0.72f),
+                        )
+                    }
+                }
+                MochiGlassCapsule(backdrop = backdrop, modifier = Modifier.align(Alignment.CenterHorizontally)) {
+                    Row(
+                        Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        MochiBarIconButton(onClick = onDownload) { MochiLucideIcon("download") }
+                        MochiBarIconButton(onClick = onRepost) { MochiLucideIcon("message-circle") }
+                        MochiBarIconButton(onClick = onShare) { MochiLucideIcon("share-2") }
+                        MochiBarIconButton(onClick = onInfo) { MochiLucideIcon("info") }
+                    }
                 }
             }
         }
     }
 }
-
-private fun Modifier.graphicsLayerCompat(scale: Float): Modifier =
-    this.then(Modifier.graphicsLayer { scaleX = scale; scaleY = scale })
 
 private fun formatBytes(bytes: Long): String = when {
     bytes >= 1_000_000 -> "${"%.1f".format(bytes / 1_000_000f)} MB"
