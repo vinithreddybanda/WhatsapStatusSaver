@@ -143,6 +143,12 @@ fun StatusVideoPlayer(media: StatusMedia) {
         val observer = LifecycleEventObserver { _, event ->
             when (event) {
                 Lifecycle.Event.ON_STOP -> {
+                    // A long-press speed modifier must never leak into background playback.
+                    if (longPressSpeedActive) {
+                        player.setPlaybackSpeed(speedBeforeLongPress)
+                        playbackSpeed = speedBeforeLongPress
+                        longPressSpeedActive = false
+                    }
                     // Preserve playWhenReady while buffering as well as while actively rendering.
                     resumeAfterBackground = player.playWhenReady
                     player.pause()
