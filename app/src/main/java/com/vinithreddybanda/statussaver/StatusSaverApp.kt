@@ -3,7 +3,6 @@ package com.vinithreddybanda.statussaver
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
-import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.animation.AnimatedContent
@@ -52,6 +51,8 @@ import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.ios.MochiIosTheme
+import ui.feice.mochi.navigation.MochiNavHost
+import ui.feice.mochi.navigation.rememberMochiNavigator
 import java.text.DateFormat
 import java.util.Date
 
@@ -76,7 +77,7 @@ fun StatusSaverApp() {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
     val infoSheetState = rememberSaveableMochiSheetState()
-    var showAbout by remember { mutableStateOf(false) }
+    val navigator = rememberMochiNavigator("home")
 
     val saveFolderPicker = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.OpenDocumentTree(),
@@ -110,93 +111,105 @@ fun StatusSaverApp() {
         }
     }
 
-    BackHandler(enabled = (selectedMedia != null && !infoSheetState.isVisible) || showAbout) {
-        if (showAbout) showAbout = false else selectedMedia = null
-    }
-
     MochiIosTheme(isDark = darkMode, glass = true, blur = true) {
-        when {
-            onboardingPage == 0 -> WelcomePage(onContinue = { onboardingPage = 1 })
-            onboardingPage == 1 -> AccessPage(onChooseFolder = { folderPicker.launch(null) })
-            showAbout -> AboutPage(onBack = { showAbout = false })
-            selectedMedia != null -> {
-                val active = selectedMedia!!
-                val visible = filteredMedia(media, selectedTab, savedUris)
-                val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
-                MediaDetailPage(
-                    media = active,
-                    onBack = { selectedMedia = null },
-                    onNext = { delta ->
-                        val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
-                        visible.getOrNull(next)?.let { selectedMedia = it }
-                    },
-                    onDownload = {
-                        runCatching { saveFolderUri?.let { MediaActions.saveToTree(context, active, Uri.parse(it)) } ?: MediaActions.saveToGallery(context, active) }
-                            .onSuccess { Toast.makeText(context, "Saved to DCIM / Status Saver", Toast.LENGTH_SHORT).show() }
-                            .onFailure { Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show() }
-                    },
-                    onShare = { MediaActions.share(context, active) },
-                    onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
-                    onInfo = { infoSheetState.show() },
-                    onSave = {
-                        savedUris = if (active.uri.toString() in savedUris) {
-                            savedUris - active.uri.toString()
-                        } else {
-                            savedUris + active.uri.toString()
-                        }
-                        prefs.edit().putStringSet("saved_media", savedUris).apply()
-                    },
-                    isSaved = active.uri.toString() in savedUris,
-                )
-                MochiSheet(
-                    state = infoSheetState,
-                    onDismiss = { },
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
-                        verticalArrangement = Arrangement.spacedBy(12.dp),
-                    ) {
-                        Text(active.name, style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineSmall)
-                        Text("Date and time")
-                        Text(DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)))
-                        Text("File size")
-                        Text(formatBytes(active.size))
-                        Text(active.mimeType)
-                    }
-                }
-            }
-            else -> {
-                StatusHome(
-                    media = filteredMedia(media, selectedTab, savedUris),
-                    selectedTab = selectedTab,
-                    onTabSelected = { selectedTab = it },
-                    columns = columns,
-                    onColumnsChanged = { columns = it },
-                    onOpen = { selectedMedia = it },
-                    onAddFolder = { folderPicker.launch(null) },
-                    darkMode = darkMode,
-                    onDarkModeChanged = {
-                        darkMode = it
-                        prefs.edit().putBoolean("dark_mode", it).apply()
-                    },
-                    onAbout = { showAbout = true },
-                    folderCount = folders.size,
-                    saveFolder = saveFolderUri,
-                    onChooseSaveFolder = { saveFolderPicker.launch(null) },
-                    onClearFolders = {
-                        folders.forEach { raw ->
-                            runCatching {
-                                context.contentResolver.releasePersistableUriPermission(
-                                    Uri.parse(raw),
-                                    android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
-                                )
+        when (onboardingPage) {
+            0 -> WelcomePage(onContinue = { onboardingPage = 1 })
+            1 -> AccessPage(onChooseFolder = { folderPicker.launch(null) })
+            else -> MochiNavHost(
+                navigator = navigator,
+                modifier = Modifier.fillMaxSize(),
+                predictiveBack = true,
+            ) { route ->
+                when (route) {
+                    "detail" -> {
+                        val active = selectedMedia
+                        if (active != null) {
+                            val visible = filteredMedia(media, selectedTab, savedUris)
+                            val index = visible.indexOfFirst { it.uri == active.uri }.coerceAtLeast(0)
+                            MediaDetailPage(
+                                media = active,
+                                onBack = { navigator.pop() },
+                                onNext = { delta ->
+                                    val next = (index + delta).coerceIn(0, visible.lastIndex.coerceAtLeast(0))
+                                    visible.getOrNull(next)?.let { selectedMedia = it }
+                                },
+                                onDownload = {
+                                    runCatching {
+                                        saveFolderUri?.let { MediaActions.saveToTree(context, active, Uri.parse(it)) }
+                                            ?: MediaActions.saveToGallery(context, active)
+                                    }.onSuccess {
+                                        Toast.makeText(context, "Saved to selected location", Toast.LENGTH_SHORT).show()
+                                    }.onFailure {
+                                        Toast.makeText(context, "Could not save this status", Toast.LENGTH_SHORT).show()
+                                    }
+                                },
+                                onShare = { MediaActions.share(context, active) },
+                                onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
+                                onInfo = { infoSheetState.show() },
+                                onSave = {
+                                    savedUris = if (active.uri.toString() in savedUris) {
+                                        savedUris - active.uri.toString()
+                                    } else {
+                                        savedUris + active.uri.toString()
+                                    }
+                                    prefs.edit().putStringSet("saved_media", savedUris).apply()
+                                },
+                                isSaved = active.uri.toString() in savedUris,
+                            )
+                            MochiSheet(
+                                state = infoSheetState,
+                                onDismiss = { },
+                            ) {
+                                Column(
+                                    Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+                                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                                ) {
+                                    Text(active.name, style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineSmall)
+                                    Text("Date and time")
+                                    Text(DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)))
+                                    Text("File size")
+                                    Text(formatBytes(active.size))
+                                    Text(active.mimeType)
+                                }
                             }
                         }
-                        folders = emptySet()
-                        prefs.edit().remove(FOLDERS).apply()
-                        onboardingPage = 1
-                    },
-                )
+                    }
+                    "about" -> AboutPage(onBack = { navigator.pop() })
+                    else -> StatusHome(
+                        media = filteredMedia(media, selectedTab, savedUris),
+                        selectedTab = selectedTab,
+                        onTabSelected = { selectedTab = it },
+                        columns = columns,
+                        onColumnsChanged = { columns = it },
+                        onOpen = {
+                            selectedMedia = it
+                            navigator.push("detail")
+                        },
+                        onAddFolder = { folderPicker.launch(null) },
+                        darkMode = darkMode,
+                        onDarkModeChanged = {
+                            darkMode = it
+                            prefs.edit().putBoolean("dark_mode", it).apply()
+                        },
+                        onAbout = { navigator.push("about") },
+                        folderCount = folders.size,
+                        saveFolder = saveFolderUri,
+                        onChooseSaveFolder = { saveFolderPicker.launch(null) },
+                        onClearFolders = {
+                            folders.forEach { raw ->
+                                runCatching {
+                                    context.contentResolver.releasePersistableUriPermission(
+                                        Uri.parse(raw),
+                                        android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION,
+                                    )
+                                }
+                            }
+                            folders = emptySet()
+                            prefs.edit().remove(FOLDERS).apply()
+                            onboardingPage = 1
+                        },
+                    )
+                }
             }
         }
     }
