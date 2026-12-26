@@ -37,9 +37,9 @@ import kotlinx.collections.immutable.persistentListOf
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import ui.feice.mochi.basic.MochiButton
-import ui.feice.mochi.basic.MochiDialog
-import ui.feice.mochi.basic.MochiDialogAction
-import ui.feice.mochi.basic.MochiDialogActionRole
+import ui.feice.mochi.basic.MochiBarIconButton
+import ui.feice.mochi.basic.MochiSheet
+import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.icons.MochiLucideIcon
 import ui.feice.mochi.basic.MochiSlider
 import ui.feice.mochi.basic.MochiSwitch
@@ -48,6 +48,7 @@ import ui.feice.mochi.basic.MochiTabBarDefaults
 import ui.feice.mochi.basic.MochiTabItem
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
+import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.ios.MochiIosTheme
@@ -74,7 +75,7 @@ fun StatusSaverApp() {
     var savedUris by remember {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
-    var showInfo by remember { mutableStateOf(false) }
+    val infoSheetState = rememberSaveableMochiSheetState()
     var showAbout by remember { mutableStateOf(false) }
 
     val saveFolderPicker = rememberLauncherForActivityResult(
@@ -109,7 +110,7 @@ fun StatusSaverApp() {
         }
     }
 
-    BackHandler(enabled = selectedMedia != null || showAbout) {
+    BackHandler(enabled = (selectedMedia != null && !infoSheetState.isVisible) || showAbout) {
         if (showAbout) showAbout = false else selectedMedia = null
     }
 
@@ -136,7 +137,7 @@ fun StatusSaverApp() {
                     },
                     onShare = { MediaActions.share(context, active) },
                     onRepost = { MediaActions.share(context, active, whatsappOnly = true) },
-                    onInfo = { showInfo = true },
+                    onInfo = { infoSheetState.show() },
                     onSave = {
                         savedUris = if (active.uri.toString() in savedUris) {
                             savedUris - active.uri.toString()
@@ -147,15 +148,22 @@ fun StatusSaverApp() {
                     },
                     isSaved = active.uri.toString() in savedUris,
                 )
-                MochiDialog(
-                    visible = showInfo,
-                    onDismissRequest = { showInfo = false },
-                    title = active.name,
-                    message = "Modified ${DateFormat.getDateTimeInstance().format(Date(active.modifiedAt))}\n${formatBytes(active.size)}\n${active.mimeType}",
-                    actions = persistentListOf(
-                        MochiDialogAction("Done", MochiDialogActionRole.Cancel) { showInfo = false },
-                    ),
-                )
+                MochiSheet(
+                    state = infoSheetState,
+                    onDismiss = { },
+                ) {
+                    Column(
+                        Modifier.fillMaxWidth().padding(horizontal = 24.dp, vertical = 20.dp),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                    ) {
+                        Text(active.name, style = ui.feice.mochi.theme.MochiTheme.textStyles.headlineSmall)
+                        Text("Date and time")
+                        Text(DateFormat.getDateTimeInstance().format(Date(active.modifiedAt)))
+                        Text("File size")
+                        Text(formatBytes(active.size))
+                        Text(active.mimeType)
+                    }
+                }
             }
             else -> {
                 StatusHome(
@@ -446,7 +454,8 @@ private fun MediaDetailPage(
     isSaved: Boolean,
 ) {
     var drag by remember { mutableFloatStateOf(0f) }
-    Column(Modifier.fillMaxSize().background(Color.Black)) {
+    val backdrop = rememberMochiBackdrop()
+    Column(Modifier.fillMaxSize().background(Color.Black).mochiBackdropSource(backdrop)) {
         Row(
             Modifier.fillMaxWidth().padding(horizontal = 16.dp, vertical = 12.dp),
             verticalAlignment = Alignment.CenterVertically,
@@ -483,15 +492,25 @@ private fun MediaDetailPage(
                 )
             }
         }
-        Row(
+        Box(
             Modifier.fillMaxWidth().padding(horizontal = 12.dp, vertical = 12.dp),
-            horizontalArrangement = Arrangement.SpaceEvenly,
-            verticalAlignment = Alignment.CenterVertically,
+            contentAlignment = Alignment.Center,
         ) {
-            MochiButton(onClick = onDownload) { MochiLucideIcon("download") }
-            MochiButton(onClick = onRepost) { MochiLucideIcon("message-circle") }
-            MochiButton(onClick = onShare) { MochiLucideIcon("share-2") }
-            MochiButton(onClick = onInfo) { MochiLucideIcon("info") }
+            MochiGlassCapsule(
+                backdrop = backdrop,
+                modifier = Modifier.wrapContentWidth(),
+            ) {
+                Row(
+                    Modifier.padding(horizontal = 10.dp, vertical = 6.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    MochiBarIconButton(onClick = onDownload) { MochiLucideIcon("download") }
+                    MochiBarIconButton(onClick = onRepost) { MochiLucideIcon("message-circle") }
+                    MochiBarIconButton(onClick = onShare) { MochiLucideIcon("share-2") }
+                    MochiBarIconButton(onClick = onInfo) { MochiLucideIcon("info") }
+                }
+            }
         }
     }
 }
