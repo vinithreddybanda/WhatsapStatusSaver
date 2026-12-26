@@ -44,7 +44,7 @@ import java.util.Date
  * player is attached only to the selected video page. No player surface participates
  * in Mochi's in-app navigation transition.
  */
-@OptIn(UnstableApi::class)
+@UnstableApi
 class MediaViewerActivity : ComponentActivity() {
     private lateinit var pager: ViewPager2
     private lateinit var playerView: PlayerView
