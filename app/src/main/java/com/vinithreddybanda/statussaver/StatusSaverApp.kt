@@ -905,51 +905,22 @@ private fun MediaDetailPage(
                 }
             }
 
-            Column(
-                Modifier.align(Alignment.BottomCenter)
-                    .fillMaxWidth()
+            MochiFloatingToolbar(
+                modifier = Modifier.align(Alignment.BottomCenter)
                     .navigationBarsPadding()
-                    .padding(horizontal = 16.dp, vertical = 12.dp),
-                verticalArrangement = Arrangement.spacedBy(10.dp),
+                    .padding(bottom = 18.dp),
             ) {
-                MochiGlassCapsule(
-                    backdrop = backdrop,
-                    modifier = Modifier.fillMaxWidth(),
-                    material = MochiTheme.materials.controlGlass,
-                ) {
-                    Column(
-                        Modifier.fillMaxWidth().padding(horizontal = 18.dp, vertical = 12.dp),
-                    ) {
-                        Text(
-                            media.name,
-                            style = MochiTheme.textStyles.titleMedium.emphasized(),
-                            color = Color.White,
-                            maxLines = 1,
-                            overflow = TextOverflow.Ellipsis,
-                        )
-                        Text(
-                            DateFormat.getDateTimeInstance().format(Date(media.modifiedAt)) +
-                                "  ·  " + formatBytes(media.size),
-                            style = MochiTheme.textStyles.footnote,
-                            color = Color.White.copy(alpha = 0.72f),
-                        )
-                    }
+                MochiTooltip(text = "Save to gallery") {
+                    MochiBarGroupItem(onClick = onDownload) { MochiLucideIcon("download") }
                 }
-                MochiFloatingToolbar(
-                    modifier = Modifier.align(Alignment.CenterHorizontally),
-                ) {
-                    MochiTooltip(text = "Save to gallery") {
-                        MochiBarGroupItem(onClick = onDownload) { MochiLucideIcon("download") }
-                    }
-                    MochiTooltip(text = "Repost to WhatsApp") {
-                        MochiBarGroupItem(onClick = onRepost) { MochiLucideIcon("message-circle") }
-                    }
-                    MochiTooltip(text = "Share") {
-                        MochiBarGroupItem(onClick = { shareSheetState.show() }) { MochiLucideIcon("share-2") }
-                    }
-                    MochiTooltip(text = "Information") {
-                        MochiBarGroupItem(onClick = onInfo) { MochiLucideIcon("info") }
-                    }
+                MochiTooltip(text = "Repost to WhatsApp") {
+                    MochiBarGroupItem(onClick = onRepost) { MochiLucideIcon("message-circle") }
+                }
+                MochiTooltip(text = "Share") {
+                    MochiBarGroupItem(onClick = { shareSheetState.show() }) { MochiLucideIcon("share-2") }
+                }
+                MochiTooltip(text = "Information") {
+                    MochiBarGroupItem(onClick = onInfo) { MochiLucideIcon("info") }
                 }
             }
         }
@@ -1017,8 +988,12 @@ private fun MediaDetailPage(
 }
 
 @Composable
+private val videoThumbnailDispatcher = Dispatchers.IO.limitedParallelism(2)
+
 private object StatusThumbnailMemory {
-    private val cache = LruCache<String, Bitmap>(20 * 1024 * 1024)
+    private val cache = object : LruCache<String, Bitmap>(20 * 1024 * 1024) {
+        override fun sizeOf(key: String, value: Bitmap): Int = value.byteCount
+    }
 
     fun get(key: String): Bitmap? = cache.get(key)
 
@@ -1049,7 +1024,7 @@ private fun StatusThumbnail(
     }
     val frame by produceState<Bitmap?>(initialValue = StatusThumbnailMemory.get(cacheKey), key1 = cacheKey) {
         if (value == null) {
-            value = withContext(Dispatchers.IO) {
+            value = withContext(videoThumbnailDispatcher) {
                 StatusThumbnailMemory.get(cacheKey) ?: run {
                     val retriever = MediaMetadataRetriever()
                     try {
