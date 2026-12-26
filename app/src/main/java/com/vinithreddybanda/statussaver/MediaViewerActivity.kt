@@ -24,6 +24,7 @@ import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
 import androidx.recyclerview.widget.RecyclerView
@@ -43,6 +44,7 @@ import java.util.Date
  * player is attached only to the selected video page. No player surface participates
  * in Mochi's in-app navigation transition.
  */
+@OptIn(UnstableApi::class)
 class MediaViewerActivity : ComponentActivity() {
     private lateinit var pager: ViewPager2
     private lateinit var playerView: PlayerView
