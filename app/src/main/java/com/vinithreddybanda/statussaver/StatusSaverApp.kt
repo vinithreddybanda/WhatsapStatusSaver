@@ -108,6 +108,7 @@ import ui.feice.mochi.navigation.MochiLazyCompactTitleScaffold
 import ui.feice.mochi.navigation.MochiLazyLargeTitleScaffold
 import ui.feice.mochi.navigation.rememberMochiTabScaffoldState
 import ui.feice.mochi.navigation.rememberMochiNavigator
+import ui.feice.mochi.navigation.mochiNavSource
 import ui.feice.mochi.shape.MochiRoundedRectangle
 import ui.feice.mochi.theme.MochiDefaults
 import ui.feice.mochi.theme.MochiMaterials
@@ -154,7 +155,7 @@ internal fun geistTextStyles(): MochiTextStyles {
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
     val scope = rememberCoroutineScope()
-    val repository = remember(context) { StatusRepository() }
+    val repository = remember(context) { StatusRepository(context.applicationContext) }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
     val systemDark = isSystemInDarkTheme()
     var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", systemDark)) }
@@ -348,9 +349,8 @@ fun StatusSaverApp() {
                         columns = columns,
                         onColumnsChanged = { columns = it },
                         onOpen = { item ->
-                            val queue = filteredMedia(media, selectedTab, savedUris)
-                            context.startActivity(StatusMediaViewerActivity.intent(context, item))
-                            (context as? android.app.Activity)?.overridePendingTransition(0, 0)
+                            selectedMedia = item
+                            navigator.push("detail", from = item.uri.toString())
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
@@ -669,6 +669,11 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
             Modifier.fillMaxWidth()
                 .animateContentSize(animationSpec = spring(dampingRatio = 0.84f, stiffness = 420f))
                 .aspectRatio(0.78f)
+                .mochiNavSource(
+                    key = item.uri.toString(),
+                    cornerRadius = 16.dp,
+                    color = MochiTheme.colorScheme.surfaceVariant,
+                )
                 .mochiPressDeform()
                 .clip(tileShape)
                 .background(MochiTheme.colorScheme.surfaceVariant)

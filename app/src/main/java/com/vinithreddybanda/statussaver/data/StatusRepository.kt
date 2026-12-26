@@ -1,5 +1,6 @@
 package com.vinithreddybanda.statussaver.data
 
+import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.FileObserver
@@ -10,27 +11,64 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
 /**
- * Reads the single canonical WhatsApp status directory.
- * Uses the legacy path only when the modern Android/media path is absent.
+ * Finds WhatsApp status folders on mounted shared-storage volumes.
+ *
+ * MANAGE_EXTERNAL_STORAGE is intentional for this local-first status viewer:
+ * the hidden .Statuses folders are not reliably exposed through MediaStore.
  */
-class StatusRepository {
-    private val storageRoot = Environment.getExternalStorageDirectory()
+class StatusRepository(private val context: Context) {
+    private fun storageRoots(): List<File> = buildList {
+        add(Environment.getExternalStorageDirectory())
 
-    private val statusDirectory: File
-        get() {
-            val modern = File(storageRoot, "Android/media/com.whatsapp/WhatsApp/Media/.Statuses")
-            return if (modern.isDirectory) modern
-            else File(storageRoot, "WhatsApp/Media/.Statuses")
+        val appSpecificDirs = runCatching {
+            context.getExternalFilesDirs(null).filterNotNull()
+        }.getOrDefault(emptyList())
+
+        appSpecificDirs.forEach { appSpecificDir ->
+            val androidDirectory = generateSequence(runCatching {
+                appSpecificDir.canonicalFile
+            }.getOrNull()) { it.parentFile }
+                .firstOrNull { it.name.equals("Android", ignoreCase = true) }
+
+            androidDirectory?.parentFile?.let(::add)
         }
+    }.mapNotNull { root ->
+        runCatching { root.canonicalFile }.getOrNull()?.takeIf { it.isDirectory }
+    }.distinctBy { it.absolutePath }
+
+    private fun statusDirectories(root: File): List<File> = buildList {
+        val androidMedia = File(root, "Android/media")
+        val packages = runCatching { androidMedia.listFiles().orEmpty() }
+            .getOrDefault(emptyArray())
+        packages.asSequence()
+            .filter { it.isDirectory }
+            .forEach { packageDirectory ->
+                listOf("WhatsApp", "WhatsApp Business").forEach { appDirectory ->
+                    add(File(packageDirectory, "$appDirectory/Media/.Statuses"))
+                }
+
+                // Some OEM/clone builds omit the extra WhatsApp-named directory.
+                add(File(packageDirectory, "Media/.Statuses"))
+            }
+
+        add(File(root, "WhatsApp/Media/.Statuses"))
+        add(File(root, "WhatsApp Business/Media/.Statuses"))
+    }.filter { it.isDirectory }
+
+    private fun allStatusDirectories(): List<File> =
+        storageRoots()
+            .flatMap(::statusDirectories)
+            .mapNotNull { runCatching { it.canonicalFile }.getOrNull() }
+            .distinctBy { it.absolutePath }
 
     suspend fun scan(): List<StatusMedia> = withContext(Dispatchers.IO) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R && !Environment.isExternalStorageManager()) {
             return@withContext emptyList()
         }
 
-        val directory = statusDirectory
-        val files = runCatching { directory.listFiles() }.getOrNull().orEmpty()
-        files.asSequence()
+        allStatusDirectories()
+            .asSequence()
+            .flatMap { directory -> runCatching { directory.listFiles().orEmpty().asSequence() }.getOrDefault(emptySequence()) }
             .filter { it.isFile && it.extension.lowercase() in SUPPORTED_EXTENSIONS }
             .mapNotNull { file ->
                 runCatching {
@@ -40,6 +78,8 @@ class StatusRepository {
                         "png" -> "image/png"
                         "webp" -> "image/webp"
                         "gif" -> "image/gif"
+                        "heic", "heif" -> "image/heic"
+                        "avif" -> "image/avif"
                         "mp4", "m4v" -> "video/mp4"
                         "3gp" -> "video/3gpp"
                         "webm" -> "video/webm"
@@ -59,32 +99,67 @@ class StatusRepository {
             .toList()
     }
 
+    /**
+     * Watches directory trees only (never file contents) under Android/media and the two
+     * legacy WhatsApp roots. Newly created clone-package directories are attached dynamically.
+     */
     fun watch(onChanged: () -> Unit): Closeable {
-        val directory = statusDirectory
-        val parent = directory.parentFile
-        val observers = ArrayList<FileObserver>(2)
+        val observers = LinkedHashMap<String, FileObserver>()
+        val lock = Any()
         val mask = FileObserver.CREATE or FileObserver.CLOSE_WRITE or
             FileObserver.DELETE or FileObserver.MOVED_FROM or
             FileObserver.MOVED_TO or FileObserver.ATTRIB
+        val maxDepth = 4
 
-        listOfNotNull(parent, directory).distinctBy { it.absolutePath }.forEach { target ->
-            if (target.isDirectory) {
-                runCatching {
-                    object : FileObserver(target.absolutePath, mask) {
-                        override fun onEvent(event: Int, path: String?) {
-                            if (path != null && (event and mask) != 0) onChanged()
+        fun observeTree(directory: File, depth: Int) {
+            if (depth > maxDepth || !directory.isDirectory) return
+            val path = runCatching { directory.canonicalPath }.getOrNull() ?: return
+
+            synchronized(lock) {
+                if (observers.containsKey(path)) return
+                val observer = object : FileObserver(path, mask) {
+                    override fun onEvent(event: Int, relativePath: String?) {
+                        if (event and mask == 0 && relativePath != null) return
+
+                        val changed = relativePath?.let { File(path, it) }
+                        if (changed != null && (event and (FileObserver.CREATE or FileObserver.MOVED_TO)) != 0 && changed.isDirectory) {
+                            observeTree(changed, depth + 1)
                         }
-                    }.also {
-                        it.startWatching()
-                        observers += it
+                        onChanged()
                     }
                 }
+                observers[path] = observer
+                runCatching { observer.startWatching() }
+                    .onFailure { observers.remove(path) }
+            }
+
+            if (depth < maxDepth) {
+                runCatching { directory.listFiles().orEmpty() }
+                    .getOrDefault(emptyArray())
+                    .asSequence()
+                    .filter { it.isDirectory }
+                    .forEach { observeTree(it, depth + 1) }
             }
         }
-        return Closeable { observers.forEach { runCatching { it.stopWatching() } } }
+
+        storageRoots().forEach { root ->
+            observeTree(File(root, "Android/media"), 0)
+            observeTree(File(root, "WhatsApp"), 0)
+            observeTree(File(root, "WhatsApp Business"), 0)
+        }
+
+        return Closeable {
+            val active = synchronized(lock) {
+                observers.values.toList().also { observers.clear() }
+            }
+            active.forEach { runCatching { it.stopWatching() } }
+        }
     }
 
     private companion object {
-        val SUPPORTED_EXTENSIONS = setOf("jpg", "jpeg", "png", "webp", "gif", "mp4", "m4v", "3gp", "webm")
+        val SUPPORTED_EXTENSIONS = setOf(
+            "jpg", "jpeg", "png", "webp", "gif", "heic", "heif", "avif",
+            "mp4", "m4v", "3gp", "webm",
+        )
     }
 }

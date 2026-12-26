@@ -72,7 +72,7 @@ class StatusMediaViewerActivity : ComponentActivity() {
                 var active by remember { mutableStateOf(initial) }
                 var queue by remember { mutableStateOf(listOf(initial)) }
                 LaunchedEffect(initial.uri) {
-                    val scanned = StatusRepository().scan()
+                    val scanned = StatusRepository(applicationContext).scan()
                     queue = if (scanned.any { it.uri == initial.uri }) scanned else listOf(initial) + scanned
                 }
                 val preferences = remember {

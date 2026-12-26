@@ -4,8 +4,6 @@ import android.app.Activity
 import android.content.Context
 import android.content.ContextWrapper
 import android.media.AudioManager
-import android.view.ViewGroup
-import android.view.LayoutInflater
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectHorizontalDragGestures
@@ -24,16 +22,17 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.unit.dp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
+import androidx.media3.common.util.UnstableApi
+import androidx.compose.ui.layout.ContentScale
+import androidx.media3.ui.compose.ContentFrame
+import androidx.media3.ui.compose.SURFACE_TYPE_SURFACE_VIEW
 import androidx.media3.exoplayer.ExoPlayer
-import androidx.media3.ui.AspectRatioFrameLayout
-import androidx.media3.ui.PlayerView
 import com.vinithreddybanda.statussaver.data.StatusMedia
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -53,6 +52,8 @@ import ui.feice.mochi.theme.MochiTheme
 
 private enum class DragMode { Pending, Seek, Brightness, Volume }
 
+@Composable
+@OptIn(UnstableApi::class)
 @Composable
 fun StatusVideoPlayer(media: StatusMedia) {
     val context = LocalContext.current
@@ -100,7 +101,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
     var volumeRemainder by remember { mutableFloatStateOf(0f) }
     var videoZoom by remember(media.uri) { mutableFloatStateOf(1f) }
     var videoOffset by remember(media.uri) { mutableStateOf(Offset.Zero) }
-    var resizeMode by remember(media.uri) { mutableIntStateOf(AspectRatioFrameLayout.RESIZE_MODE_FIT) }
+    var fillScreen by remember(media.uri) { mutableStateOf(false) }
     val backdrop = rememberMochiBackdrop()
 
     fun revealControls() {
@@ -329,7 +330,8 @@ fun StatusVideoPlayer(media: StatusMedia) {
                 )
             },
     ) {
-        AndroidView(
+        ContentFrame(
+            player = player,
             modifier = Modifier.fillMaxSize()
                 .graphicsLayer {
                     scaleX = videoZoom
@@ -353,26 +355,9 @@ fun StatusVideoPlayer(media: StatusMedia) {
                         }
                     }
                 },
-            factory = { viewContext ->
-                (LayoutInflater.from(viewContext)
-                    .inflate(R.layout.status_player_view, null, false) as PlayerView).apply {
-                    useController = false
-                    this.resizeMode = resizeMode
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
-                    setKeepContentOnPlayerReset(true)
-                    setShutterBackgroundColor(android.graphics.Color.BLACK)
-                    player = player
-                    layoutParams = ViewGroup.LayoutParams(
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                        ViewGroup.LayoutParams.MATCH_PARENT,
-                    )
-                }
-            },
-            update = { view ->
-                if (view.player !== player) view.player = player
-                if (view.resizeMode != resizeMode) view.resizeMode = resizeMode
-            },
-            onRelease = { view -> view.player = null },
+            surfaceType = SURFACE_TYPE_SURFACE_VIEW,
+            contentScale = if (fillScreen) ContentScale.Crop else ContentScale.Fit,
+            keepContentOnReset = true,
         )
 
         if (controlsVisible) {
@@ -498,17 +483,13 @@ fun StatusVideoPlayer(media: StatusMedia) {
                                 }
                             }
                             Spacer(Modifier.width(12.dp))
-                            MochiTooltip(if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "Fill screen" else "Fit screen") {
+                            MochiTooltip(if (fillScreen) "Fit screen" else "Fill screen") {
                                 MochiBarIconButton(onClick = {
-                                    resizeMode = if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) {
-                                        AspectRatioFrameLayout.RESIZE_MODE_ZOOM
-                                    } else {
-                                        AspectRatioFrameLayout.RESIZE_MODE_FIT
-                                    }
+                                    fillScreen = !fillScreen
                                     revealControls()
                                 }) {
                                     MochiLucideIcon(
-                                        if (resizeMode == AspectRatioFrameLayout.RESIZE_MODE_FIT) "maximize" else "minimize",
+                                        if (fillScreen) "minimize" else "maximize",
                                         tint = Color.White,
                                         style = MochiIconStyle.Filled,
                                     )
