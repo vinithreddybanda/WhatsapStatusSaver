@@ -1,6 +1,5 @@
 package com.vinithreddybanda.statussaver.data
 
-import android.content.Context
 import android.os.Build
 import android.os.Environment
 import android.os.FileObserver
@@ -14,7 +13,7 @@ import kotlinx.coroutines.withContext
  * File observation keeps the gallery current without a manual folder picker
  * or a background service.
  */
-class StatusRepository(context: Context) {
+class StatusRepository {
     private val storageRoot = Environment.getExternalStorageDirectory()
 
     private val statusDirectories: List<File> = listOf(
