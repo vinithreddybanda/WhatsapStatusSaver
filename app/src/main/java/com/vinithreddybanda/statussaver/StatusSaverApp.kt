@@ -77,6 +77,7 @@ import ui.feice.mochi.basic.mochiSheetBackdrop
 import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.effect.glass.MochiGlass
 import ui.feice.mochi.effect.glass.MochiGlassStyle
+import ui.feice.mochi.effect.content.MochiBlurText
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
 import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
@@ -333,7 +334,7 @@ fun StatusSaverApp() {
                         onColumnsChanged = { columns = it },
                         onOpen = { item, sourceKey ->
                             selectedMedia = item
-                            navigator.push("detail", from = sourceKey)
+                            navigator.push("detail", MochiPageTransition.MochiCardLift, from = sourceKey)
                         },
                         onAddFolder = { folderPicker.launch(null) },
                         darkMode = darkMode,
@@ -827,12 +828,11 @@ private fun MediaDetailPage(
                     MochiTooltip(text = "Back") {
                         MochiBarIconButton(onClick = onBack) { MochiLucideIcon("chevron-left") }
                     }
-                    Text(
-                        media.name,
+                    MochiBlurText(
+                        text = media.name,
                         modifier = Modifier.widthIn(max = 180.dp).padding(horizontal = 6.dp),
                         style = MochiTheme.textStyles.bodyMedium.emphasized(),
                         maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
                         color = Color.White,
                     )
                     MochiTooltip(text = if (isSaved) "Remove from saved" else "Save") {
