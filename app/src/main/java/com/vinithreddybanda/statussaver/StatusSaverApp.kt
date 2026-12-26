@@ -19,6 +19,7 @@ import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -157,7 +158,8 @@ fun StatusSaverApp() {
     var folders by remember {
         mutableStateOf(prefs.getStringSet(FOLDERS, emptySet())?.toSet() ?: emptySet())
     }
-    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", true)) }
+    var darkMode by remember { mutableStateOf(prefs.getBoolean("dark_mode", isSystemInDarkTheme())) }
+    var followSystem by remember { mutableStateOf(!prefs.contains("dark_mode")) }
     var saveFolderUri by remember { mutableStateOf(prefs.getString("save_folder", null)) }
     var hasStorageAccess by remember { mutableStateOf(checkStorageAccess(context)) }
     var onboardingPage by remember { mutableIntStateOf(if (hasStorageAccess) 2 else 0) }
@@ -238,7 +240,7 @@ fun StatusSaverApp() {
 
     val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
     MochiIosTheme(
-        isDark = darkMode,
+        isDark = if (followSystem) isSystemInDarkTheme() else darkMode,
         pureBlackDark = true,
         glass = true,
         blur = true,
@@ -343,8 +345,15 @@ fun StatusSaverApp() {
                         },
                         onAddFolder = { folderPicker.launch(null) },
                         darkMode = darkMode,
+                        followSystem = followSystem,
+                        onFollowSystemChanged = {
+                            followSystem = it
+                            if (it) prefs.edit().remove("dark_mode").apply()
+                            else prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                        },
                         onDarkModeChanged = {
                             darkMode = it
+                            followSystem = false
                             prefs.edit().putBoolean("dark_mode", it).apply()
                         },
                         onAbout = { navigator.push("about", MochiPageTransition.IosZoom) },
@@ -481,6 +490,8 @@ private fun StatusHome(
     onOpen: (StatusMedia, String) -> Unit,
     onAddFolder: () -> Unit,
     darkMode: Boolean,
+    followSystem: Boolean,
+    onFollowSystemChanged: (Boolean) -> Unit,
     onDarkModeChanged: (Boolean) -> Unit,
     onAbout: () -> Unit,
     folderCount: Int,
@@ -514,6 +525,8 @@ private fun StatusHome(
         if (page == 4) {
             SettingsPage(
                 darkMode = darkMode,
+                followSystem = followSystem,
+                onFollowSystemChanged = onFollowSystemChanged,
                 onDarkModeChanged = onDarkModeChanged,
                 folderCount = folderCount,
                 saveFolder = saveFolder,
@@ -700,6 +713,8 @@ private fun StatusTile(item: StatusMedia, sourceKey: String, onClick: () -> Unit
 @Composable
 private fun SettingsPage(
     darkMode: Boolean,
+    followSystem: Boolean,
+    onFollowSystemChanged: (Boolean) -> Unit,
     onDarkModeChanged: (Boolean) -> Unit,
     folderCount: Int,
     saveFolder: String?,
@@ -712,8 +727,18 @@ private fun SettingsPage(
         item {
             MochiListSection(header = "Appearance") {
                 MochiListRow(
+                    "System appearance",
+                    subtitle = "Follow the device light or dark setting",
+                    trailing = {
+                        ui.feice.mochi.basic.MochiSwitch(
+                            checked = followSystem,
+                            onCheckedChange = onFollowSystemChanged,
+                        )
+                    },
+                )
+                MochiListRow(
                     "Dark appearance",
-                    subtitle = "Use the dark iOS appearance",
+                    subtitle = if (followSystem) "Controlled by system appearance" else "Use the pure-black dark palette",
                     trailing = {
                         ui.feice.mochi.basic.MochiSwitch(
                             checked = darkMode,
