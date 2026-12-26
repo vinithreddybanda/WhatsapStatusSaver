@@ -15,13 +15,6 @@
         android:theme="@style/AppTheme">
 
         <activity
-            android:name=".StatusMediaViewerActivity"
-            android:exported="false"
-            android:configChanges="orientation|screenSize|smallestScreenSize"
-            android:screenOrientation="unspecified"
-            android:theme="@style/AppTheme" />
-
-        <activity
             android:name=".MainActivity"
             android:configChanges="orientation|screenSize|smallestScreenSize"
             android:exported="true"
