@@ -21,6 +21,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
+import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
 import androidx.media3.common.PlaybackException
 import androidx.media3.common.Player
@@ -57,7 +58,14 @@ fun StatusVideoPlayer(media: StatusMedia) {
 
     val player = remember(media.uri) {
         ExoPlayer.Builder(context).build().apply {
-            setMediaItem(MediaItem.fromUri(media.uri))
+            setAudioAttributes(AudioAttributes.DEFAULT, true)
+            setHandleAudioBecomingNoisy(true)
+            setMediaItem(
+                MediaItem.Builder()
+                    .setUri(media.uri)
+                    .setMediaId(media.uri.toString())
+                    .build(),
+            )
             playWhenReady = true
             prepare()
         }
@@ -87,6 +95,9 @@ fun StatusVideoPlayer(media: StatusMedia) {
 
             override fun onPlaybackStateChanged(state: Int) {
                 duration = player.duration.coerceAtLeast(0L)
+                if (state == Player.STATE_READY && player.playWhenReady) {
+                    player.play()
+                }
                 if (state == Player.STATE_ENDED) {
                     isPlaying = false
                     controlsVisible = true
@@ -103,6 +114,7 @@ fun StatusVideoPlayer(media: StatusMedia) {
 
             override fun onPlayerError(error: PlaybackException) {
                 playbackError = error.errorCodeName
+                player.playWhenReady = false
                 controlsVisible = true
             }
         }
@@ -248,7 +260,9 @@ fun StatusVideoPlayer(media: StatusMedia) {
                 PlayerView(it).apply {
                     useController = false
                     resizeMode = AspectRatioFrameLayout.RESIZE_MODE_FIT
-                    setShowBuffering(PlayerView.SHOW_BUFFERING_WHEN_PLAYING)
+                    setShowBuffering(PlayerView.SHOW_BUFFERING_ALWAYS)
+                    setKeepContentOnPlayerReset(true)
+                    setShutterBackgroundColor(android.graphics.Color.BLACK)
                     this.player = player
                     layoutParams = ViewGroup.LayoutParams(
                         ViewGroup.LayoutParams.MATCH_PARENT,
