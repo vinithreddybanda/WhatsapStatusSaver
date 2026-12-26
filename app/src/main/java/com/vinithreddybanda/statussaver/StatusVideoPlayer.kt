@@ -52,7 +52,6 @@ import ui.feice.mochi.theme.MochiTheme
 
 private enum class DragMode { Pending, Seek, Brightness, Volume }
 
-@Composable
 @OptIn(UnstableApi::class)
 @Composable
 fun StatusVideoPlayer(media: StatusMedia) {
