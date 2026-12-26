@@ -1,0 +1,2 @@
+-keep class androidx.media3.** { *; }
+-keep class ui.feice.mochi.** { *; }
