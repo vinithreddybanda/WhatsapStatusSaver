@@ -38,11 +38,7 @@ import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.grid.GridItemSpan
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.ui.platform.LocalLifecycleOwner
 import androidx.compose.ui.platform.LocalHapticFeedback
-import androidx.lifecycle.Lifecycle
-import androidx.lifecycle.LifecycleEventObserver
-import androidx.lifecycle.repeatOnLifecycle
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -157,7 +153,6 @@ internal fun geistTextStyles(): MochiTextStyles {
 @Composable
 fun StatusSaverApp() {
     val context = androidx.compose.ui.platform.LocalContext.current
-    val lifecycleOwner = LocalLifecycleOwner.current
     val scope = rememberCoroutineScope()
     val repository = remember(context) { StatusRepository() }
     val prefs = remember { context.getSharedPreferences(PREFS, Context.MODE_PRIVATE) }
@@ -369,7 +364,7 @@ fun StatusSaverApp() {
                             followSystem = false
                             prefs.edit().putBoolean("dark_mode", it).apply()
                         },
-                        onAbout = { navigator.push("about", MochiPageTransition.IosZoom) },
+                        onAbout = { navigator.push("about", MochiPageTransition.MochiBlurFade) },
                         saveFolder = saveFolderUri,
                         onChooseSaveFolder = { saveFolderPicker.launch(null) },
                     )
