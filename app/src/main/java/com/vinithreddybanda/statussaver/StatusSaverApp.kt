@@ -263,7 +263,7 @@ fun StatusSaverApp() {
         materials = MochiMaterials(
             // The progressive metaball tab bar stays solid; all floating controls and sheets use Frosted.
             bar = null,
-            scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.Frosted),
+            scrollEdge = MochiScrollEdge.of(MochiTopBarStyle.GradientBlur),
             control = frosted,
             menu = frosted,
             alert = frosted,
@@ -483,16 +483,13 @@ private fun StatusHome(
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
     onOpen: (StatusMedia, String) -> Unit,
-    onAddFolder: () -> Unit,
     darkMode: Boolean,
     followSystem: Boolean,
     onFollowSystemChanged: (Boolean) -> Unit,
     onDarkModeChanged: (Boolean) -> Unit,
     onAbout: () -> Unit,
-    folderCount: Int,
     saveFolder: String?,
     onChooseSaveFolder: () -> Unit,
-    onClearFolders: () -> Unit,
 ) {
     val tabState = rememberMochiTabScaffoldState()
     val tabItems = remember {
@@ -527,11 +524,8 @@ private fun StatusHome(
                 followSystem = followSystem,
                 onFollowSystemChanged = onFollowSystemChanged,
                 onDarkModeChanged = onDarkModeChanged,
-                folderCount = folderCount,
                 saveFolder = saveFolder,
                 onChooseSaveFolder = onChooseSaveFolder,
-                onAddFolder = onAddFolder,
-                onClearFolders = onClearFolders,
                 onAbout = onAbout,
             )
         } else {
@@ -542,7 +536,6 @@ private fun StatusHome(
                 columns = columns,
                 onColumnsChanged = onColumnsChanged,
                 onOpen = onOpen,
-                onAddFolder = onAddFolder,
             )
         }
     }
@@ -555,7 +548,6 @@ private fun GalleryPage(
     columns: Int,
     onColumnsChanged: (Int) -> Unit,
     onOpen: (StatusMedia, String) -> Unit,
-    onAddFolder: () -> Unit,
 ) {
     val currentColumns by rememberUpdatedState(columns)
     val rows = remember(media, columns) { media.chunked(columns) }
@@ -581,17 +573,6 @@ private fun GalleryPage(
                 } while (event.changes.any { it.pressed })
             }
         },
-        actions = {
-            MochiTooltip(text = "Add status folder") {
-                ui.feice.mochi.basic.MochiBarIconButton(
-                    onClick = onAddFolder,
-                    navId = "status.home.add-folder",
-                    contentKey = "folder-plus",
-                ) {
-                    MochiLucideIcon("folder-plus")
-                }
-            }
-        },
         onRefresh = onRefresh,
     ) {
         if (media.isEmpty()) {
@@ -610,7 +591,7 @@ private fun GalleryPage(
                         Text("No statuses found", style = MochiTheme.textStyles.titleLarge.emphasized())
                         Spacer(Modifier.height(6.dp))
                         Text(
-                            "Choose a WhatsApp Media or .Statuses folder in Settings.",
+                            "New statuses appear here automatically when WhatsApp saves them.",
                             style = MochiTheme.textStyles.bodyMedium,
                             color = MochiTheme.colorScheme.onSurfaceVariant,
                         )
@@ -722,11 +703,8 @@ private fun SettingsPage(
     followSystem: Boolean,
     onFollowSystemChanged: (Boolean) -> Unit,
     onDarkModeChanged: (Boolean) -> Unit,
-    folderCount: Int,
     saveFolder: String?,
     onChooseSaveFolder: () -> Unit,
-    onAddFolder: () -> Unit,
-    onClearFolders: () -> Unit,
     onAbout: () -> Unit,
 ) {
     MochiLazyCompactTitleScaffold(title = "Settings") {
@@ -757,21 +735,14 @@ private fun SettingsPage(
         item {
             MochiListSection(header = "Storage") {
                 MochiListRow(
-                    "Status folders",
-                    subtitle = "$folderCount connected",
-                    chevron = true,
-                    onClick = onAddFolder,
+                    "Status source",
+                    subtitle = "WhatsApp .Statuses · Automatic detection",
                 )
                 MochiListRow(
                     "Save destination",
                     subtitle = saveFolder?.let { "Custom folder selected" } ?: "DCIM / Status Saver",
                     chevron = true,
                     onClick = onChooseSaveFolder,
-                )
-                MochiListRow(
-                    "Reset folder access",
-                    destructive = true,
-                    onClick = onClearFolders,
                 )
             }
         }
@@ -799,7 +770,7 @@ private fun AboutPage(onBack: () -> Unit) {
     ) {
         item {
             Text(
-                "Status Saver reads only the folders you choose. Your media stays on this device.",
+                "Status Saver reads WhatsApp's standard .Statuses folders. Your media stays on this device.",
                 style = MochiTheme.textStyles.bodyLarge,
                 color = MochiTheme.colorScheme.onSurfaceVariant,
             )
