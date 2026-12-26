@@ -7,6 +7,7 @@ import android.media.AudioManager
 import android.view.ViewGroup
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.gestures.detectHorizontalDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.*
 import androidx.compose.runtime.*
@@ -32,8 +33,7 @@ import kotlin.math.roundToInt
 import kotlinx.coroutines.delay
 import ui.feice.mochi.basic.MochiBarIconButton
 import ui.feice.mochi.effect.content.MochiBlurText
-import ui.feice.mochi.basic.MochiSlider
-import ui.feice.mochi.basic.MochiSliderDefaults
+import ui.feice.mochi.basic.MochiLinearGauge
 import ui.feice.mochi.basic.MochiTooltip
 import ui.feice.mochi.basic.Text
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
@@ -301,31 +301,51 @@ fun StatusVideoPlayer(media: StatusMedia) {
                             Spacer(Modifier.width(8.dp))
                             Text(timeLabel(duration), style = MochiTheme.textStyles.footnote, color = Color.White.copy(alpha = 0.72f))
                         }
-                        MochiSlider(
-                            value = if (duration > 0L) {
-                                (if (isScrubbing) scrubPosition else position).toFloat() / duration.toFloat()
-                            } else {
-                                0f
-                            },
-                            onValueChange = { fraction ->
-                                if (duration > 0L) {
-                                    isScrubbing = true
-                                    scrubPosition = (fraction * duration).toLong().coerceIn(0L, duration)
+                        MochiLinearGauge(
+                            value = (if (isScrubbing) scrubPosition else position).toFloat(),
+                            range = 0f..duration.toFloat().coerceAtLeast(1f),
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .pointerInput(duration) {
+                                    detectTapGestures { point ->
+                                        if (duration > 0L) {
+                                            val fraction = (point.x / size.width.coerceAtLeast(1)).coerceIn(0f, 1f)
+                                            val target = (fraction * duration).toLong()
+                                            player.seekTo(target)
+                                            position = target
+                                            scrubPosition = target
+                                            controlsVisible = true
+                                        }
+                                    }
                                 }
-                                controlsVisible = true
-                            },
-                            onValueChangeFinished = {
-                                player.seekTo(scrubPosition)
-                                position = scrubPosition
-                                isScrubbing = false
-                            },
-                            colors = MochiSliderDefaults.colors(
-                                activeTrack = Color.White,
-                                inactiveTrack = Color.White.copy(alpha = 0.24f),
-                                thumb = Color.White,
-                                thumbShadow = Color.Black.copy(alpha = 0.28f),
-                                tick = Color.White.copy(alpha = 0.42f),
-                            ),
+                                .pointerInput(duration) {
+                                    detectHorizontalDragGestures(
+                                        onDragStart = {
+                                            isScrubbing = true
+                                            dragStartPosition = player.currentPosition.coerceAtLeast(0L)
+                                            scrubPosition = dragStartPosition
+                                        },
+                                        onHorizontalDrag = { change, dragAmount ->
+                                            change.consume()
+                                            if (duration > 0L) {
+                                                val delta = (dragAmount / size.width.coerceAtLeast(1)) * duration
+                                                scrubPosition = (scrubPosition + delta.toLong()).coerceIn(0L, duration)
+                                                controlsVisible = true
+                                            }
+                                        },
+                                        onDragEnd = {
+                                            player.seekTo(scrubPosition)
+                                            position = scrubPosition
+                                            isScrubbing = false
+                                        },
+                                        onDragCancel = {
+                                            scrubPosition = player.currentPosition.coerceAtLeast(0L)
+                                            isScrubbing = false
+                                        },
+                                    )
+                                },
+                            color = Color.White,
+                            trackColor = Color.White.copy(alpha = 0.24f),
                         )
                         Row(
                             Modifier.fillMaxWidth(),
