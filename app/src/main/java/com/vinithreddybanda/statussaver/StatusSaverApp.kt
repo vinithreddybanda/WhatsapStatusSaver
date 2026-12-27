@@ -269,7 +269,7 @@ fun StatusSaverApp() {
         textStyles = geistTextStyles(),
     ) {
         CompositionLocalProvider(
-            LocalMochiIconStyle provides MochiIconStyle.Outline,
+            LocalMochiIconStyle provides MochiIconStyle.Filled,
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
         ProvideMochiOverscroll {
@@ -428,7 +428,7 @@ private fun StatusHome(
     saveFolder: String?,
     onChooseSaveFolder: () -> Unit,
 ) {
-    val tabState = rememberMochiTabScaffoldState()
+    val tabState = rememberMochiTabScaffoldState(selectedTab)
     val tabItems = remember {
         persistentListOf(
             MochiTabItem("All", icon = { tint -> MochiLucideIcon("layout-grid", tint = tint) }),
@@ -439,7 +439,6 @@ private fun StatusHome(
         )
     }
 
-    LaunchedEffect(selectedTab) { tabState.select(selectedTab) }
 
     MochiTabScaffold(
         items = tabItems,
