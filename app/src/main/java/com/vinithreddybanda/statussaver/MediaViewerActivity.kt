@@ -1,10 +1,10 @@
 package com.vinithreddybanda.statussaver
 
-import android.app.AlertDialog
 import android.content.Context
 import android.content.Intent
 import android.graphics.Color
 import android.graphics.drawable.GradientDrawable
+import android.content.res.ColorStateList
 import android.os.Bundle
 import android.view.Gravity
 import android.view.View
@@ -13,7 +13,6 @@ import android.widget.FrameLayout
 import android.widget.ImageButton
 import android.widget.ImageView
 import android.widget.LinearLayout
-import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.ComponentActivity
 import androidx.core.view.WindowCompat
@@ -27,6 +26,7 @@ import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
+import androidx.media3.ui.DefaultTimeBar
 import androidx.recyclerview.widget.RecyclerView
 import androidx.viewpager2.widget.ViewPager2
 import coil.ImageLoader
@@ -36,8 +36,6 @@ import com.vinithreddybanda.statussaver.data.MediaActions
 import com.vinithreddybanda.statussaver.data.StatusMedia
 import com.vinithreddybanda.statussaver.data.StatusRepository
 import kotlinx.coroutines.launch
-import java.text.DateFormat
-import java.util.Date
 
 /**
  * A dedicated gallery window. The pager owns image pages; one Activity-owned Media3
@@ -48,9 +46,9 @@ import java.util.Date
 class MediaViewerActivity : ComponentActivity() {
     private lateinit var pager: ViewPager2
     private lateinit var playerView: PlayerView
-    private lateinit var titleView: TextView
-    private lateinit var counterView: TextView
     private lateinit var adapter: MediaPagerAdapter
+    private lateinit var backButton: ImageButton
+    private lateinit var actionBar: LinearLayout
     private var player: ExoPlayer? = null
     private var items: List<StatusMedia> = emptyList()
     private var currentIndex = 0
@@ -82,39 +80,42 @@ class MediaViewerActivity : ComponentActivity() {
         root.addView(pager, FrameLayout.LayoutParams(-1, -1))
         root.addView(playerView, FrameLayout.LayoutParams(-1, -1))
 
-        val top = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(12), dp(16), dp(12))
-            background = verticalScrim(top = true)
-        }
-        val back = actionButton("‹") { finish() }
-        titleView = TextView(this).apply {
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            maxLines = 1
-            ellipsize = android.text.TextUtils.TruncateAt.END
-            setPadding(dp(12), 0, dp(8), 0)
-            layoutParams = LinearLayout.LayoutParams(0, dp(48), 1f)
-        }
-        val save = actionButton("☆") { saveCurrent() }
-        val info = actionButton("ⓘ") { showInfo() }
-        top.addView(back)
-        top.addView(titleView)
-        top.addView(save)
-        top.addView(info)
-        root.addView(top, FrameLayout.LayoutParams(-1, dp(80), Gravity.TOP))
-
-        val bottom = LinearLayout(this).apply {
+        backButton = iconButton(R.drawable.ic_arrow_back_filled, "Back") { finish() }
+        actionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
-            setPadding(dp(16), dp(14), dp(16), dp(24))
-            background = verticalScrim(top = false)
+            setPadding(dp(5), dp(5), dp(5), dp(5))
+            background = roundBackground(0x66000000)
+            addView(iconButton(R.drawable.ic_download_filled, "Save") { saveCurrent() })
+            addView(iconButton(R.drawable.ic_repost_filled, "Repost to WhatsApp") {
+                shareCurrent(whatsappOnly = true)
+            })
+            addView(iconButton(R.drawable.ic_share_filled, "Share") { shareCurrent() })
         }
-        bottom.addView(textAction("Save") { saveCurrent() })
-        bottom.addView(textAction("WhatsApp") { shareCurrent(whatsappOnly = true) })
-        bottom.addView(textAction("Share") { shareCurrent() })
-        root.addView(bottom, FrameLayout.LayoutParams(-1, dp(88), Gravity.BOTTOM))
+
+        root.addView(
+            backButton,
+            FrameLayout.LayoutParams(dp(44), dp(44), Gravity.TOP or Gravity.START).apply {
+                topMargin = dp(20)
+                marginStart = dp(16)
+            },
+        )
+        root.addView(
+            actionBar,
+            FrameLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(54), Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply {
+                bottomMargin = dp(78)
+            },
+        )
+
+        playerView.setControllerVisibilityListener { visibility ->
+            val visible = visibility == View.VISIBLE
+            if (items.getOrNull(currentIndex)?.isVideo == true) {
+                backButton.visibility = if (visible) View.VISIBLE else View.GONE
+                actionBar.visibility = if (visible) View.VISIBLE else View.GONE
+            }
+        }
+        playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)
+            ?.setScrubberColor(Color.TRANSPARENT)
 
         setContentView(root)
 
@@ -160,14 +161,18 @@ class MediaViewerActivity : ComponentActivity() {
 
     private fun showCurrent() {
         val item = items.getOrNull(currentIndex) ?: return
-        titleView.text = item.name
         player?.pause()
         playerView.player = null
         if (item.isVideo) {
             playerView.visibility = View.VISIBLE
+            backButton.visibility = View.VISIBLE
+            actionBar.visibility = View.VISIBLE
+            playerView.showController()
             attachSelectedVideo()
         } else {
             playerView.visibility = View.GONE
+            backButton.visibility = View.VISIBLE
+            actionBar.visibility = View.VISIBLE
         }
     }
 
@@ -209,44 +214,20 @@ class MediaViewerActivity : ComponentActivity() {
         items.getOrNull(currentIndex)?.let { MediaActions.share(this, it, whatsappOnly) }
     }
 
-    private fun showInfo() {
-        val item = items.getOrNull(currentIndex) ?: return
-        AlertDialog.Builder(this)
-            .setTitle(item.name)
-            .setMessage(
-                listOf(
-                    DateFormat.getDateTimeInstance().format(Date(item.modifiedAt)),
-                    android.text.format.Formatter.formatFileSize(this, item.size),
-                    item.mimeType,
-                ).joinToString("\n"),
-            )
-            .setPositiveButton("Done", null)
-            .show()
-    }
-
-    private fun actionButton(glyph: String, action: () -> Unit) = TextView(this).apply {
-        text = glyph
-        textSize = 25f
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        background = roundBackground(0x55333333)
-        setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(dp(48), dp(48))
-    }
-
-    private fun textAction(label: String, action: () -> Unit) = TextView(this).apply {
-        text = label
-        textSize = 13f
-        gravity = Gravity.CENTER
-        setTextColor(Color.WHITE)
-        background = roundBackground(0x55333333)
-        setPadding(dp(18), 0, dp(18), 0)
-        setOnClickListener { action() }
-        layoutParams = LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, dp(44)).apply {
-            marginStart = dp(6)
-            marginEnd = dp(6)
+    private fun iconButton(icon: Int, description: String, action: () -> Unit) =
+        ImageButton(this).apply {
+            contentDescription = description
+            setImageResource(icon)
+            imageTintList = ColorStateList.valueOf(Color.WHITE)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            background = roundBackground(0x66000000)
+            setOnClickListener { action() }
+            layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                marginStart = dp(3)
+                marginEnd = dp(3)
+            }
         }
-    }
 
     private fun roundBackground(color: Int) = GradientDrawable().apply {
         setColor(color)
