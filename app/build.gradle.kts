@@ -1,4 +1,7 @@
 import java.net.URL
+import java.io.File
+import java.nio.file.Files
+import java.nio.file.StandardCopyOption
 
 plugins {
     id("com.android.application")
@@ -110,7 +113,7 @@ val downloadGeistSansBold by tasks.registering {
 
         if (!isValidFont(fontFile)) {
             fontFile.parentFile.mkdirs()
-            val temporaryFile = java.io.File(fontFile.parentFile, "${fontFile.name}.download")
+            val temporaryFile = File(fontFile.parentFile, "${fontFile.name}.download")
             val sources = listOf(
                 "https://raw.githubusercontent.com/vercel/geist-font/main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf",
                 "https://cdn.jsdelivr.net/gh/vercel/geist-font@main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf"
@@ -132,11 +135,11 @@ val downloadGeistSansBold by tasks.registering {
                         if (!isValidFont(temporaryFile)) {
                             throw GradleException("Downloaded Geist font is invalid from $source")
                         }
-                        java.nio.file.Files.move(
+                        Files.move(
                             temporaryFile.toPath(),
                             fontFile.toPath(),
-                            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
-                            java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                            StandardCopyOption.REPLACE_EXISTING,
+                            StandardCopyOption.ATOMIC_MOVE
                         )
                         downloaded = true
                         break
