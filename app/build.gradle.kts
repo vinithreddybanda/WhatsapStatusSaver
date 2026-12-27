@@ -84,6 +84,7 @@ dependencies {
     implementation("io.github.feice11:mochi-compose:0.7.0")
     implementation("io.github.feice11:mochi-icons:0.7.0")
     implementation("io.github.feice11:mochi-ios:0.7.0")
+    implementation("com.microsoft.design:fluent-system-icons:1.1.348@aar")
 
     implementation("io.coil-kt:coil-compose:2.7.0")
     implementation("androidx.documentfile:documentfile:1.1.0")
