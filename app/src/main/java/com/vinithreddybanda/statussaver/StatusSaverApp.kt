@@ -88,6 +88,9 @@ import ui.feice.mochi.basic.rememberSaveableMochiSheetState
 import ui.feice.mochi.theme.MochiGlass
 import ui.feice.mochi.theme.MochiGlassStyle
 import ui.feice.mochi.effect.content.MochiBlurText
+import ui.feice.mochi.effect.content.MochiThemeRevealHost
+import ui.feice.mochi.effect.content.rememberMochiThemeRevealState
+import ui.feice.mochi.effect.content.revealIfShadeChanges
 import ui.feice.mochi.effect.elastic.mochiPressDeform
 import ui.feice.mochi.effect.glow.mochiPressIndication
 import ui.feice.mochi.effect.glass.LocalMochiBackdrop
@@ -174,6 +177,8 @@ fun StatusSaverApp() {
         mutableStateOf(prefs.getStringSet("saved_media", emptySet())?.toSet() ?: emptySet())
     }
     val navigator = rememberMochiNavigator("home")
+    val themeReveal = rememberMochiThemeRevealState()
+    val effectiveDark = if (followSystem) systemDark else darkMode
 
     val storageSettingsLauncher = rememberLauncherForActivityResult(
         ActivityResultContracts.StartActivityForResult(),
@@ -251,8 +256,9 @@ fun StatusSaverApp() {
     }
 
     val frosted = remember { MochiGlass(style = MochiGlassStyle.Frosted) }
+    MochiThemeRevealHost(themeReveal) {
     MochiIosTheme(
-        isDark = if (followSystem) isSystemInDarkTheme() else darkMode,
+        isDark = effectiveDark,
         pureBlackDark = true,
         glass = true,
         blur = true,
@@ -296,15 +302,20 @@ fun StatusSaverApp() {
                         },
                         darkMode = if (followSystem) systemDark else darkMode,
                         followSystem = followSystem,
-                        onFollowSystemChanged = {
-                            followSystem = it
-                            if (it) prefs.edit().remove("dark_mode").apply()
-                            else prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                        onFollowSystemChanged = { enabled ->
+                            val nextDark = if (enabled) systemDark else darkMode
+                            themeReveal.revealIfShadeChanges(effectiveDark, nextDark) {
+                                followSystem = enabled
+                                if (enabled) prefs.edit().remove("dark_mode").apply()
+                                else prefs.edit().putBoolean("dark_mode", darkMode).apply()
+                            }
                         },
-                        onDarkModeChanged = {
-                            darkMode = it
-                            followSystem = false
-                            prefs.edit().putBoolean("dark_mode", it).apply()
+                        onDarkModeChanged = { enabled ->
+                            themeReveal.revealIfShadeChanges(effectiveDark, enabled) {
+                                darkMode = enabled
+                                followSystem = false
+                                prefs.edit().putBoolean("dark_mode", enabled).apply()
+                            }
                         },
                         onAbout = { navigator.push("about", MochiPageTransition.MochiBlurFade) },
                         saveFolder = saveFolderUri,
@@ -315,6 +326,7 @@ fun StatusSaverApp() {
         }
         }
         }
+    }
     }
 }
 
