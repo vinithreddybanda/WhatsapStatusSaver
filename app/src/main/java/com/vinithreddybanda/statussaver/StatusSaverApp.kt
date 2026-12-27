@@ -45,6 +45,10 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.res.painterResource
+import androidx.compose.material3.Icon
+import androidx.compose.material3.LocalContentColor
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.foundation.gestures.calculateZoom
 import androidx.compose.ui.input.pointer.pointerInput
@@ -98,9 +102,6 @@ import ui.feice.mochi.effect.glass.MochiGlassCapsule
 import ui.feice.mochi.effect.glass.mochiBackdropSource
 import ui.feice.mochi.effect.glass.rememberMochiBackdrop
 import ui.feice.mochi.effect.overscroll.ProvideMochiOverscroll
-import ui.feice.mochi.icons.MochiLucideIcon
-import ui.feice.mochi.icons.LocalMochiIconStyle
-import ui.feice.mochi.icons.MochiIconStyle
 import ui.feice.mochi.ios.MochiIosTheme
 import ui.feice.mochi.list.MochiListRow
 import ui.feice.mochi.list.MochiListSection
@@ -122,6 +123,14 @@ import ui.feice.mochi.theme.defaultTextStyles
 import ui.feice.mochi.theme.MochiTextStyles
 import ui.feice.mochi.theme.LocalMochiSymbolWeight
 import ui.feice.mochi.theme.emphasized
+
+@Composable
+private fun FluentIcon(name: String, modifier: Modifier = Modifier, tint: Color = LocalContentColor.current) {
+    val context = LocalContext.current
+    val resourceName = remember(name) { "ic_fluent_" + name.replace('-', '_') + "_24_filled" }
+    val resourceId = remember(context, resourceName) { context.resources.getIdentifier(resourceName, "drawable", context.packageName) }
+    if (resourceId != 0) Icon(painter = painterResource(resourceId), contentDescription = null, tint = tint, modifier = modifier)
+}
 
 private const val PREFS = "status_saver"
 
@@ -275,7 +284,6 @@ fun StatusSaverApp() {
         textStyles = geistTextStyles(),
     ) {
         CompositionLocalProvider(
-            LocalMochiIconStyle provides MochiIconStyle.Filled,
             LocalMochiSymbolWeight provides FontWeight.SemiBold,
         ) {
         ProvideMochiOverscroll {
@@ -402,12 +410,12 @@ private fun AccessPage(onChooseFolder: () -> Unit) {
                 MochiListRow(
                     "WhatsApp and WhatsApp Business",
                     subtitle = "Standard hidden status folders are detected automatically",
-                    leading = { MochiLucideIcon("message-square", modifier = Modifier.size(22.dp)) },
+                    leading = { FluentIcon("chat", modifier = Modifier.size(22.dp)) },
                 )
                 MochiListRow(
                     "On-device only",
                     subtitle = "No uploads or user-configured source folders",
-                    leading = { MochiLucideIcon("shield-check", modifier = Modifier.size(22.dp)) },
+                    leading = { FluentIcon("shield-checkmark", modifier = Modifier.size(22.dp)) },
                 )
             }
         }
@@ -443,11 +451,11 @@ private fun StatusHome(
     val tabState = rememberMochiTabScaffoldState(selectedTab)
     val tabItems = remember {
         persistentListOf(
-            MochiTabItem("All", icon = { tint -> MochiLucideIcon("grid-2x2", tint = tint) }),
-            MochiTabItem("Images", icon = { tint -> MochiLucideIcon("images", tint = tint) }),
-            MochiTabItem("Videos", icon = { tint -> MochiLucideIcon("clapperboard", tint = tint) }),
-            MochiTabItem("Saved", icon = { tint -> MochiLucideIcon("bookmark-check", tint = tint) }),
-            MochiTabItem("Settings", icon = { tint -> MochiLucideIcon("settings-2", tint = tint) }),
+            MochiTabItem("All", icon = { tint -> FluentIcon("apps-list", tint = tint) }),
+            MochiTabItem("Images", icon = { tint -> FluentIcon("image-multiple", tint = tint) }),
+            MochiTabItem("Videos", icon = { tint -> FluentIcon("video", tint = tint) }),
+            MochiTabItem("Saved", icon = { tint -> FluentIcon("bookmark", tint = tint) }),
+            MochiTabItem("Settings", icon = { tint -> FluentIcon("settings", tint = tint) }),
         )
     }
 
@@ -536,8 +544,8 @@ private fun GalleryPage(
                     contentAlignment = Alignment.Center,
                 ) {
                     Column(horizontalAlignment = Alignment.CenterHorizontally) {
-                        MochiLucideIcon(
-                            "images",
+                        FluentIcon(
+                            "image-multiple",
                             modifier = Modifier.size(34.dp),
                             tint = MochiTheme.colorScheme.onSurfaceVariant,
                         )
@@ -584,18 +592,18 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
         persistentListOf(
             MochiItem(
                 label = "Save",
-                icon = { tint -> MochiLucideIcon("download", tint = tint) },
+                icon = { tint -> FluentIcon("arrow-download", tint = tint) },
                 onClick = { runCatching { MediaActions.saveToGallery(context, item) } },
             ),
             MochiItem(
                 label = "Repost to WhatsApp",
-                icon = { tint -> MochiLucideIcon("message-square", tint = tint) },
+                icon = { tint -> FluentIcon("chat", tint = tint) },
                 onClick = { MediaActions.share(context, item, whatsappOnly = true) },
             ),
             MochiItem(
                 label = "Share",
                 divider = true,
-                icon = { tint -> MochiLucideIcon("share", tint = tint) },
+                icon = { tint -> FluentIcon("share", tint = tint) },
                 onClick = { MediaActions.share(context, item) },
             ),
         )
@@ -648,7 +656,7 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
                         .size(30.dp).background(Color.Black.copy(alpha = 0.48f), MochiRoundedRectangle(15.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
-                    MochiLucideIcon("play", tint = Color.White, modifier = Modifier.size(16.dp))
+                    FluentIcon("play", tint = Color.White, modifier = Modifier.size(16.dp))
                 }
             }
         }
@@ -721,7 +729,7 @@ private fun AboutPage(onBack: () -> Unit) {
                 navId = "app.navigation.back",
                 contentKey = "back",
             ) {
-                MochiLucideIcon("arrow-left")
+                FluentIcon("arrow-left")
             }
         },
     ) {
@@ -838,7 +846,7 @@ private fun StatusThumbnail(
             modifier = modifier.background(MochiTheme.colorScheme.surfaceVariant),
             contentAlignment = Alignment.Center,
         ) {
-            MochiLucideIcon(
+            FluentIcon(
                 "video",
                 tint = MochiTheme.colorScheme.onSurfaceVariant,
                 modifier = Modifier.size(24.dp),
