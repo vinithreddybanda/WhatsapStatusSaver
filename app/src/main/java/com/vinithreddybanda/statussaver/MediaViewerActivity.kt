@@ -106,13 +106,13 @@ class MediaViewerActivity : ComponentActivity() {
             },
         )
 
-        playerView.setControllerVisibilityListener { visibility ->
+        playerView.setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { visibility ->
             val visible = visibility == View.VISIBLE
             if (items.getOrNull(currentIndex)?.isVideo == true) {
                 backButton.visibility = if (visible) View.VISIBLE else View.GONE
                 actionBar.visibility = if (visible) View.VISIBLE else View.GONE
             }
-        }
+        })
         playerView.findViewById<DefaultTimeBar>(androidx.media3.ui.R.id.exo_progress)
             ?.setScrubberColor(Color.TRANSPARENT)
 
