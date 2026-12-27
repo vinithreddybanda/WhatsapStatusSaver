@@ -90,22 +90,70 @@ dependencies {
 }
 
 
-// The exact static Geist Sans Bold face is bundled at build time; there is no runtime font fetch.
+// Bundle Geist Sans Bold at build time; retry transient CDN failures and use a mirror.
 val geistSansBoldFile = layout.projectDirectory.file("src/main/res/font/geist_sans_bold.ttf")
 val downloadGeistSansBold by tasks.registering {
     outputs.file(geistSansBoldFile)
     doLast {
         val fontFile = geistSansBoldFile.asFile
-        if (!fontFile.exists() || fontFile.length() == 0L) {
-            fontFile.parentFile.mkdirs()
-            val connection = URL(
-                "https://raw.githubusercontent.com/vercel/geist-font/main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf"
-            ).openConnection().apply {
-                connectTimeout = 20_000
-                readTimeout = 45_000
+        fun isValidFont(file: java.io.File): Boolean {
+            if (!file.isFile || file.length() < 10_000L) return false
+            val header = file.inputStream().use { input ->
+                ByteArray(4).also { bytes ->
+                    if (input.read(bytes) != bytes.size) return false
+                }
             }
-            connection.getInputStream().use { input ->
-                fontFile.outputStream().use { output -> input.copyTo(output) }
+            return header.contentEquals(byteArrayOf(0, 1, 0, 0)) ||
+                header.toString(Charsets.US_ASCII) == "OTTO" ||
+                header.toString(Charsets.US_ASCII) == "true"
+        }
+
+        if (!isValidFont(fontFile)) {
+            fontFile.parentFile.mkdirs()
+            val temporaryFile = java.io.File(fontFile.parentFile, "${fontFile.name}.download")
+            val sources = listOf(
+                "https://raw.githubusercontent.com/vercel/geist-font/main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf",
+                "https://cdn.jsdelivr.net/gh/vercel/geist-font@main/packages/next/dist/fonts/geist-sans/Geist-Bold.ttf"
+            )
+            var lastFailure: Exception? = null
+            var downloaded = false
+
+            for (source in sources) {
+                for (attempt in 1..3) {
+                    try {
+                        val connection = URL(source).openConnection().apply {
+                            connectTimeout = 20_000
+                            readTimeout = 45_000
+                            setRequestProperty("User-Agent", "WhatsAppStatusSaver-Android-Build")
+                        }
+                        connection.getInputStream().use { input ->
+                            temporaryFile.outputStream().use { output -> input.copyTo(output) }
+                        }
+                        if (!isValidFont(temporaryFile)) {
+                            throw GradleException("Downloaded Geist font is invalid from $source")
+                        }
+                        java.nio.file.Files.move(
+                            temporaryFile.toPath(),
+                            fontFile.toPath(),
+                            java.nio.file.StandardCopyOption.REPLACE_EXISTING,
+                            java.nio.file.StandardCopyOption.ATOMIC_MOVE
+                        )
+                        downloaded = true
+                        break
+                    } catch (failure: Exception) {
+                        lastFailure = failure
+                        temporaryFile.delete()
+                        if (attempt < 3) Thread.sleep(2_000L * attempt)
+                    }
+                }
+                if (downloaded) break
+            }
+
+            if (!downloaded || !isValidFont(fontFile)) {
+                throw GradleException(
+                    "Unable to obtain a valid Geist Sans Bold font from the configured sources.",
+                    lastFailure
+                )
             }
         }
     }
