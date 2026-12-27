@@ -79,17 +79,17 @@ class MediaViewerActivity : ComponentActivity() {
         root.addView(pager, FrameLayout.LayoutParams(-1, -1))
         root.addView(playerView, FrameLayout.LayoutParams(-1, -1))
 
-        backButton = iconButton(R.drawable.ic_arrow_back_filled, "Back") { finish() }
+        backButton = iconButton("arrow-left", "Back") { finish() }
         actionBar = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
             background = roundBackground(0x66000000)
-            addView(iconButton(R.drawable.ic_download_filled, "Save", circularBackground = false) { saveCurrent() })
-            addView(iconButton(R.drawable.ic_repost_filled, "Repost to WhatsApp", circularBackground = false) {
+            addView(iconButton("arrow-download", "Save", circularBackground = false) { saveCurrent() })
+            addView(iconButton("chat", "Repost to WhatsApp", circularBackground = false) {
                 shareCurrent(whatsappOnly = true)
             })
-            addView(iconButton(R.drawable.ic_share_filled, "Share", circularBackground = false) { shareCurrent() })
+            addView(iconButton("share", "Share", circularBackground = false) { shareCurrent() })
         }
 
         root.addView(
@@ -221,13 +221,15 @@ class MediaViewerActivity : ComponentActivity() {
     }
 
     private fun iconButton(
-        icon: Int,
+        icon: String,
         description: String,
         circularBackground: Boolean = true,
         action: () -> Unit,
     ) = ImageButton(this).apply {
             contentDescription = description
-            setImageResource(icon)
+            val drawableName = "ic_fluent_" + icon.replace('-', '_') + "_24_filled"
+            val drawableId = resources.getIdentifier(drawableName, "drawable", packageName)
+            if (drawableId != 0) setImageResource(drawableId)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(12), dp(12), dp(12), dp(12))
