@@ -1,0 +1,3 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources xmlns:tools="http://schemas.android.com/tools"
+    tools:keep="@drawable/ic_fluent_chat_24_filled,@drawable/ic_fluent_shield_checkmark_24_filled,@drawable/ic_fluent_apps_list_24_filled,@drawable/ic_fluent_image_multiple_24_filled,@drawable/ic_fluent_video_24_filled,@drawable/ic_fluent_bookmark_24_filled,@drawable/ic_fluent_settings_24_filled,@drawable/ic_fluent_arrow_download_24_filled,@drawable/ic_fluent_share_24_filled,@drawable/ic_fluent_play_24_filled,@drawable/ic_fluent_arrow_left_24_filled" />
