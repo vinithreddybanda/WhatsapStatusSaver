@@ -22,7 +22,6 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.media3.common.AudioAttributes
 import androidx.media3.common.MediaItem
-import androidx.media3.common.Player
 import androidx.media3.common.util.UnstableApi
 import androidx.media3.exoplayer.ExoPlayer
 import androidx.media3.ui.PlayerView
@@ -233,11 +232,6 @@ class MediaViewerActivity : ComponentActivity() {
         setColor(color)
         cornerRadius = dp(24).toFloat()
     }
-
-    private fun verticalScrim(top: Boolean) = GradientDrawable(
-        if (top) GradientDrawable.Orientation.TOP_BOTTOM else GradientDrawable.Orientation.BOTTOM_TOP,
-        intArrayOf(0xCC000000.toInt(), Color.TRANSPARENT),
-    )
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
