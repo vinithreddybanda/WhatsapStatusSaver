@@ -65,7 +65,7 @@ class MediaViewerActivity : ComponentActivity() {
             orientation = ViewPager2.ORIENTATION_HORIZONTAL
             setBackgroundColor(Color.BLACK)
         }
-        adapter = MediaPagerAdapter(this)
+        adapter = MediaPagerAdapter(this) { toggleImageChrome() }
         pager.adapter = adapter
 
         playerView = PlayerView(this).apply {
@@ -85,11 +85,11 @@ class MediaViewerActivity : ComponentActivity() {
             gravity = Gravity.CENTER
             setPadding(dp(5), dp(5), dp(5), dp(5))
             background = roundBackground(0x66000000)
-            addView(iconButton(R.drawable.ic_download_filled, "Save") { saveCurrent() })
-            addView(iconButton(R.drawable.ic_repost_filled, "Repost to WhatsApp") {
+            addView(iconButton(R.drawable.ic_download_filled, "Save", circularBackground = false) { saveCurrent() })
+            addView(iconButton(R.drawable.ic_repost_filled, "Repost to WhatsApp", circularBackground = false) {
                 shareCurrent(whatsappOnly = true)
             })
-            addView(iconButton(R.drawable.ic_share_filled, "Share") { shareCurrent() })
+            addView(iconButton(R.drawable.ic_share_filled, "Share", circularBackground = false) { shareCurrent() })
         }
 
         root.addView(
@@ -202,6 +202,13 @@ class MediaViewerActivity : ComponentActivity() {
         else controller.show(WindowInsetsCompat.Type.systemBars())
     }
 
+    private fun toggleImageChrome() {
+        if (items.getOrNull(currentIndex)?.isVideo == true) return
+        val visible = actionBar.visibility != View.VISIBLE
+        actionBar.visibility = if (visible) View.VISIBLE else View.GONE
+        backButton.visibility = if (visible) View.VISIBLE else View.GONE
+    }
+
     private fun saveCurrent() {
         val item = items.getOrNull(currentIndex) ?: return
         runCatching { MediaActions.saveToGallery(this, item) }
@@ -213,14 +220,18 @@ class MediaViewerActivity : ComponentActivity() {
         items.getOrNull(currentIndex)?.let { MediaActions.share(this, it, whatsappOnly) }
     }
 
-    private fun iconButton(icon: Int, description: String, action: () -> Unit) =
-        ImageButton(this).apply {
+    private fun iconButton(
+        icon: Int,
+        description: String,
+        circularBackground: Boolean = true,
+        action: () -> Unit,
+    ) = ImageButton(this).apply {
             contentDescription = description
             setImageResource(icon)
             imageTintList = ColorStateList.valueOf(Color.WHITE)
             scaleType = ImageView.ScaleType.CENTER_INSIDE
             setPadding(dp(12), dp(12), dp(12), dp(12))
-            background = roundBackground(0x66000000)
+            background = if (circularBackground) roundBackground(0x66000000) else null
             setOnClickListener { action() }
             layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
                 marginStart = dp(3)
@@ -235,7 +246,10 @@ class MediaViewerActivity : ComponentActivity() {
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
 
-    private class MediaPagerAdapter(context: Context) : RecyclerView.Adapter<MediaPageHolder>() {
+    private class MediaPagerAdapter(
+        context: Context,
+        private val onImageTap: () -> Unit,
+    ) : RecyclerView.Adapter<MediaPageHolder>() {
         private val loader = ImageLoader(context)
         private val data = mutableListOf<StatusMedia>()
 
@@ -252,6 +266,7 @@ class MediaViewerActivity : ComponentActivity() {
                 layoutParams = ViewGroup.LayoutParams(-1, -1)
                 scaleType = ImageView.ScaleType.FIT_CENTER
                 setBackgroundColor(Color.BLACK)
+                setOnClickListener { onImageTap() }
             }
             return MediaPageHolder(image)
         }
