@@ -390,7 +390,7 @@ private fun AccessPage(onChooseFolder: () -> Unit) {
                 MochiListRow(
                     "WhatsApp and WhatsApp Business",
                     subtitle = "Standard hidden status folders are detected automatically",
-                    leading = { MochiLucideIcon("message-circle", modifier = Modifier.size(22.dp)) },
+                    leading = { MochiLucideIcon("message-square", modifier = Modifier.size(22.dp)) },
                 )
                 MochiListRow(
                     "On-device only",
@@ -431,11 +431,11 @@ private fun StatusHome(
     val tabState = rememberMochiTabScaffoldState(selectedTab)
     val tabItems = remember {
         persistentListOf(
-            MochiTabItem("All", icon = { tint -> MochiLucideIcon("layout-grid", tint = tint) }),
-            MochiTabItem("Images", icon = { tint -> MochiLucideIcon("image", tint = tint) }),
-            MochiTabItem("Videos", icon = { tint -> MochiLucideIcon("video", tint = tint) }),
-            MochiTabItem("Saved", icon = { tint -> MochiLucideIcon("bookmark", tint = tint) }),
-            MochiTabItem("Settings", icon = { tint -> MochiLucideIcon("settings", tint = tint) }),
+            MochiTabItem("All", icon = { tint -> MochiLucideIcon("grid-2x2", tint = tint) }),
+            MochiTabItem("Images", icon = { tint -> MochiLucideIcon("images", tint = tint) }),
+            MochiTabItem("Videos", icon = { tint -> MochiLucideIcon("clapperboard", tint = tint) }),
+            MochiTabItem("Saved", icon = { tint -> MochiLucideIcon("bookmark-check", tint = tint) }),
+            MochiTabItem("Settings", icon = { tint -> MochiLucideIcon("settings-2", tint = tint) }),
         )
     }
 
@@ -577,13 +577,13 @@ private fun StatusTile(item: StatusMedia, onClick: () -> Unit, modifier: Modifie
             ),
             MochiItem(
                 label = "Repost to WhatsApp",
-                icon = { tint -> MochiLucideIcon("message-circle", tint = tint) },
+                icon = { tint -> MochiLucideIcon("message-square", tint = tint) },
                 onClick = { MediaActions.share(context, item, whatsappOnly = true) },
             ),
             MochiItem(
                 label = "Share",
                 divider = true,
-                icon = { tint -> MochiLucideIcon("share-2", tint = tint) },
+                icon = { tint -> MochiLucideIcon("share", tint = tint) },
                 onClick = { MediaActions.share(context, item) },
             ),
         )
@@ -709,7 +709,7 @@ private fun AboutPage(onBack: () -> Unit) {
                 navId = "app.navigation.back",
                 contentKey = "back",
             ) {
-                MochiLucideIcon("chevron-left")
+                MochiLucideIcon("arrow-left")
             }
         },
     ) {
